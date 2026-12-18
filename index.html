@@ -153,6 +153,54 @@
   .catrow .used{font-family:var(--mono);font-size:11px;color:var(--muted);}
   .catrow .kill{width:30px;height:30px;border-radius:15px;border:1px solid var(--line);color:var(--flag);
     display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+  /* cards: which card an expense went on */
+  .cardstrip{display:flex;gap:7px;overflow-x:auto;margin:18px -20px 0;padding:2px 20px 4px;
+    scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .cardstrip::-webkit-scrollbar{display:none;}
+  .ccard{flex-shrink:0;display:flex;align-items:center;gap:8px;padding:7px 12px 7px 9px;border-radius:12px;
+    border:1px solid var(--line);background:var(--card);text-align:left;}
+  .ccard.on{background:var(--ink);border-color:var(--ink);color:var(--card);}
+  .ccard .sw{width:16px;height:11px;border-radius:3px;flex-shrink:0;}
+  .ccard .cn{display:block;font-size:13px;white-space:nowrap;}
+  .ccard .ch{display:block;font-size:10px;color:var(--muted);margin-top:1px;white-space:nowrap;
+    font-family:var(--mono);letter-spacing:.06em;text-transform:uppercase;}
+  .ccard.on .ch{color:var(--line);}
+  .ccard.plus{color:var(--muted);font-size:13px;padding:7px 13px;}
+  .cardrow{display:flex;align-items:center;gap:8px;padding:10px 0;border-bottom:1px solid var(--line);}
+  .cardrow input{min-width:0;padding:10px 10px;border-radius:10px;background:var(--card);
+    border:1px solid var(--line);font-size:16px;color:var(--ink);outline:none;}
+  .cardrow .cname{flex:1.4;} .cardrow .chold{flex:1;}
+  .cardrow .used{font-family:var(--mono);font-size:11px;color:var(--muted);width:30px;text-align:center;}
+  .cardrow .kill{width:30px;height:30px;border-radius:15px;border:1px solid var(--line);color:var(--flag);
+    display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+  .cardrow .sw{width:16px;height:11px;border-radius:3px;flex-shrink:0;}
+  .presets{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px;}
+
+  /* family */
+  .fam-total{display:flex;align-items:baseline;justify-content:center;margin:4px 0 6px;}
+  .person{width:100%;text-align:left;padding:12px 2px;border-bottom:1px solid var(--line);display:block;}
+  .person .ps,.person .pbar{display:block;}
+  .person .top{display:flex;align-items:baseline;gap:8px;}
+  .person .pn{flex:1;font-size:15px;}
+  .person .pa{font-family:var(--mono);font-size:15px;}
+  .person .pbar{height:6px;border-radius:3px;background:var(--line);margin-top:8px;overflow:hidden;}
+  .person .pbar div{height:100%;border-radius:3px;}
+  .person .ps{font-size:11px;color:var(--muted);margin-top:6px;font-family:var(--mono);letter-spacing:.04em;}
+  .person .ps.good{color:var(--accent);} .person .ps.bad{color:var(--flag);}
+  .crown{margin:14px 0 4px;padding:12px 14px;border-radius:12px;background:var(--card);border:1px solid var(--line);
+    font-size:13px;color:var(--inkSoft);line-height:1.45;}
+  .crown b{color:var(--accent);font-weight:600;}
+  .codebox{width:100%;height:84px;padding:10px 12px;border-radius:12px;background:var(--card);border:1px solid var(--line);
+    font-family:var(--mono);font-size:11px;color:var(--inkSoft);resize:none;outline:none;word-break:break-all;}
+  .ghost{width:100%;padding:13px;border-radius:14px;border:1px solid var(--line);background:var(--card);
+    font-size:14px;color:var(--ink);margin-bottom:10px;}
+  .mem{display:flex;align-items:center;gap:10px;padding:10px 2px;border-bottom:1px solid var(--line);}
+  .mem .mn{flex:1;font-size:14px;} .mem .mu{font-size:11px;color:var(--muted);font-family:var(--mono);}
+  .mem .kill{width:30px;height:30px;border-radius:15px;border:1px solid var(--line);color:var(--flag);
+    display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0;}
+  .back{font-size:14px;color:var(--muted);}
+  .note{font-size:12px;margin:8px 2px 12px;}
+  .note.ok{color:var(--accent);} .note.err{color:var(--flag);}
   @media (prefers-reduced-motion: reduce){*{transition:none !important;}}
 </style>
 </head>
@@ -174,6 +222,8 @@
     {id:"home",    label:"Home & bills", color:"#7B3F9E"},
     {id:"other",   label:"Other",        color:"#8B9A93"}
   ];
+  var CARD_COLORS = ["#1F6F5C","#B43B2E","#3A6FD8","#C9821B","#7B3F9E","#2F7F72","#96324F","#5B52B5"];
+  var HOLDERS = ["Me","Dad","Mom","Wife","Husband","Partner"];
   var PALETTE = ["#1B6E8C","#A65B2E","#4E7F3E","#B0357A","#5B52B5","#8A6D14","#2F7F72","#96324F"];
 
   var MONTHS = ["January","February","March","April","May","June",
@@ -304,7 +354,28 @@
     });
     db.palette = 2;
   }
+  // Cards. Everything logged before cards existed goes on the first one.
+  if(!db.cards || !db.cards.length) db.cards = [{id:"card0", name:"My card", holder:"Me", color:CARD_COLORS[0]}];
+  db.items.forEach(function(e){ if(!e.card) e.card = db.cards[0].id; });
+  if(!db.lastCard || !cardExists(db.lastCard)) db.lastCard = db.cards[0].id;
+  // Family linking: who you are, and the snapshots others have shared with you.
+  if(!db.me) db.me = {id:"u"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:""};
+  if(!db.family) db.family = [];
   write(db);
+
+  function cardExists(id){
+    for(var i=0;i<db.cards.length;i++){ if(db.cards[i].id===id) return true; }
+    return false;
+  }
+  function cardOf(id){
+    for(var i=0;i<db.cards.length;i++){ if(db.cards[i].id===id) return db.cards[i]; }
+    return {id:id, name:"Card", holder:"", color:"#8B9A93"};
+  }
+  function nextCardColor(){
+    var used = db.cards.map(function(c){ return c.color; });
+    for(var i=0;i<CARD_COLORS.length;i++){ if(used.indexOf(CARD_COLORS[i]) === -1) return CARD_COLORS[i]; }
+    return CARD_COLORS[db.cards.length % CARD_COLORS.length];
+  }
 
   function budgetFor(key){
     if(db.budgets && typeof db.budgets[key] === "number") return db.budgets[key];
@@ -400,15 +471,23 @@
     adding: false, newName: "",
     insights: false, pick: null,
     search: false, q: "",
-    budgetSheet: false, bAmt: "", bScope: "all"
+    budgetSheet: false, bAmt: "", bScope: "all",
+    card: null,                 // card filter on the main screen; null = all cards
+    entryCard: null,            // card chosen in the add sheet
+    cardSheet: false, newCardName: "", newCardHolder: "",
+    famSheet: false, famPerson: null, myCode: "", joinText: "", famMsg: "", famMsgOk: true
   };
 
   function save(){ if(!write(db)) render(); }
 
   function render(){
     var key = mkey(state.y, state.m);
-    var items = db.items.filter(function(e){ return e.date.slice(0,7) === key; });
+    if(state.card && !cardExists(state.card)) state.card = null;
+    var monthItems = db.items.filter(function(e){ return e.date.slice(0,7) === key; });
+    var items = state.card ? monthItems.filter(function(e){ return e.card === state.card; }) : monthItems;
     var total = items.reduce(function(s,e){ return s + e.amount; }, 0);
+    var cardSums = {};
+    monthItems.forEach(function(e){ cardSums[e.card] = (cardSums[e.card]||0) + e.amount; });
 
     var sums = {};
     items.forEach(function(e){ sums[e.category] = (sums[e.category]||0) + e.amount; });
@@ -429,11 +508,25 @@
     h +=     '<div class="monthlbl">'+MONTHS[state.m]+' '+state.y+'</div>';
     h +=     '<button class="navbtn" data-nav="1" aria-label="Next month">&rsaquo;</button>';
     h +=   '</div>';
+    // Which card you're looking at (and logging to).
+    h +=   '<div class="cardstrip">';
+    h +=     '<button class="ccard'+(state.card?'':' on')+'" data-card=""><span class="sw" style="background:linear-gradient(135deg,#1F6F5C,#3A6FD8,#B43B2E)"></span>'+
+             '<span><span class="cn">All cards</span><span class="ch">'+db.cards.length+' card'+(db.cards.length===1?'':'s')+'</span></span></button>';
+    db.cards.forEach(function(c){
+      h += '<button class="ccard'+(state.card===c.id?' on':'')+'" data-card="'+c.id+'">'+
+           '<span class="sw" style="background:'+c.color+'"></span>'+
+           '<span><span class="cn">'+esc(c.name)+'</span><span class="ch">'+esc(c.holder||'')+
+           (cardSums[c.id] ? ' &middot; '+cardSums[c.id].toFixed(0) : '')+'</span></span></button>';
+    });
+    h +=     '<button class="ccard plus" id="ocards">+ Card</button>';
+    h +=   '</div>';
     h +=   '<div class="totalrow"><span class="cur">AED</span><span class="big">'+parts[0]+'</span><span class="fils">.'+parts[1]+'</span></div>';
-    h +=   '<div class="count">'+items.length+' '+(items.length===1?"ENTRY":"ENTRIES")+'</div>';
+    h +=   '<div class="count">'+items.length+' '+(items.length===1?"ENTRY":"ENTRIES")+
+           (state.card ? ' ON '+esc(cardOf(state.card).name.toUpperCase()) : '')+'</div>';
 
     // One bar doing two jobs: the category split, drawn inside the month's budget.
-    var bud = budgetFor(key);
+    // The budget is for all cards together, so it only shows when you're looking at all of them.
+    var bud = state.card ? null : budgetFor(key);
     var over = bud ? total > bud : false;
     if(byCat.length){
       var scale = bud ? Math.min(total / bud, 1) : 1;
@@ -469,6 +562,7 @@
          '<button id="oinsights">Insights</button>'+
          '<button id="obudget">Budget</button>'+
          '<button id="editcats">Categories</button>'+
+         '<button id="ofamily">Family</button>'+
          '</div>';
     h += '</div>';
 
@@ -478,7 +572,8 @@
 
     h += '<div class="list">';
     if(!dates.length){
-      h += '<div class="empty"><div class="t">Nothing logged for '+MONTHS[state.m]+' yet.</div>'+
+      h += '<div class="empty"><div class="t">Nothing logged for '+MONTHS[state.m]+
+           (state.card ? ' on '+esc(cardOf(state.card).name) : '')+' yet.</div>'+
            '<div class="s">Tap Add expense to start this month.</div></div>';
     } else {
       dates.forEach(function(d){
@@ -492,7 +587,8 @@
           h += '<div class="'+(i?'rowsep':'')+'">';
           h +=   '<button class="row" data-row="'+e.id+'">'+
                  '<span class="dot" style="background:'+c.color+'"></span>'+
-                 '<span class="rname">'+esc(e.name)+'<span class="rcat">'+esc(c.label)+'</span></span>'+
+                 '<span class="rname">'+esc(e.name)+'<span class="rcat">'+esc(c.label)+
+                 (db.cards.length > 1 && !state.card ? ' &middot; '+esc(cardOf(e.card).name) : '')+'</span></span>'+
                  '<span class="ramt">'+e.amount.toFixed(2)+'</span></button>';
           if(state.openRow === e.id){
             h += '<div class="del"><button class="delbtn" data-del="'+e.id+'">Delete this expense</button></div>';
@@ -511,6 +607,8 @@
     if(state.insights) h += insightsHTML();
     if(state.search) h += searchHTML();
     if(state.budgetSheet) h += budgetHTML();
+    if(state.cardSheet) h += cardSheetHTML();
+    if(state.famSheet) h += famHTML();
 
     document.getElementById("app").innerHTML = h;
     wire();
@@ -545,6 +643,14 @@
       h += '<div class="newrow"><input id="newname" placeholder="Name it, e.g. Clothes or Pharmacy" value="'+esc(state.newName)+'" autocapitalize="words">'+
            '<button id="createcat">Add</button></div>';
     }
+    h += '<div class="eyebrow">PAID WITH</div>';
+    h += '<div class="cardstrip" style="margin-top:0;margin-bottom:14px">';
+    db.cards.forEach(function(c){
+      h += '<button class="ccard'+(state.entryCard===c.id?' on':'')+'" data-ecard="'+c.id+'">'+
+           '<span class="sw" style="background:'+c.color+'"></span>'+
+           '<span><span class="cn">'+esc(c.name)+'</span><span class="ch">'+esc(c.holder||'')+'</span></span></button>';
+    });
+    h += '</div>';
     h += '<input id="date" class="field" type="date" value="'+state.date+'">';
     h += '<button class="savebtn" id="savebtn"'+(ok?"":" disabled")+'>Save expense</button>';
     h += '</div></div>';
@@ -676,6 +782,22 @@
       h += '<div class="hint" style="margin-top:14px">'+msg+'</div>';
     }
 
+    if(db.cards.length > 1){
+      var cs = {};
+      items.forEach(function(e){ cs[e.card] = (cs[e.card]||0) + e.amount; });
+      var crow = db.cards.filter(function(c){ return cs[c.id] > 0; })
+                         .sort(function(a,b){ return cs[b.id] - cs[a.id]; });
+      if(crow.length){
+        h += '<div class="sechead">By card</div>';
+        crow.forEach(function(c){
+          h += '<div class="lrow"><span class="dot" style="background:'+c.color+';border-radius:2px"></span>'+
+               '<span class="nm">'+esc(c.name)+(c.holder ? ' <span style="color:var(--muted);font-size:12px">'+esc(c.holder)+'</span>' : '')+'</span>'+
+               '<span class="pc">'+Math.round(cs[c.id]/total*100)+'%</span>'+
+               '<span class="am">'+cs[c.id].toFixed(2)+'</span></div>';
+        });
+      }
+    }
+
     h += '<div class="sechead">Last 6 months</div>';
     h += trend(ms, bud);
     var past = ms.filter(function(m){ return m.total > 0; });
@@ -696,6 +818,8 @@
         if(e.name.toLowerCase().indexOf(q) > -1) return true;
         var c = catOf(e.category);
         if(c.label.toLowerCase().indexOf(q) > -1) return true;
+        var cd = cardOf(e.card);
+        if((cd.name+" "+(cd.holder||"")).toLowerCase().indexOf(q) > -1) return true;
         if(String(e.amount).indexOf(q) === 0) return true;
         return false;
       }).sort(function(a,b){ return a.date < b.date ? 1 : -1; });
@@ -707,7 +831,7 @@
          '<button class="cancel" id="qclose">Done</button></div>';
     h += '<input id="q" placeholder="Carrefour, gift, groceries…" value="'+esc(state.q)+'" '+
          'autocomplete="off" autocapitalize="none" spellcheck="false">';
-    h += '<div class="hint">Looks across every month — by what you called it, its category, or the amount.</div>';
+    h += '<div class="hint">Looks across every month — by what you called it, its category, the card, or the amount.</div>';
 
     if(q && !hits.length){
       h += '<div class="hint" style="margin-top:0">Nothing matches &ldquo;'+esc(state.q)+'&rdquo;.</div>';
@@ -719,7 +843,7 @@
         var p = e.date.split("-");
         h += '<div class="qrow"><span class="dot" style="background:'+c.color+'"></span>'+
              '<span class="qmid"><span class="qn">'+esc(e.name)+'</span>'+
-             '<span class="qd">'+esc(c.label)+' &middot; '+(+p[2])+' '+MONTHS[+p[1]-1].slice(0,3)+' '+p[0]+'</span></span>'+
+             '<span class="qd">'+esc(c.label)+(db.cards.length>1 ? ' &middot; '+esc(cardOf(e.card).name) : '')+' &middot; '+(+p[2])+' '+MONTHS[+p[1]-1].slice(0,3)+' '+p[0]+'</span></span>'+
              '<span class="qa">'+e.amount.toFixed(2)+'</span></div>';
       });
       if(hits.length > 80) h += '<div class="hint">Showing the first 80.</div>';
@@ -774,6 +898,311 @@
     h += '<div class="newrow" style="margin-top:16px"><input id="newname2" placeholder="Add a category" autocapitalize="words">'+
          '<button id="createcat2">Add</button></div>';
     h += '<div class="hint" style="margin-bottom:0">Rename anything here and it updates everywhere. Categories already used by an expense show how many; empty ones can be removed.</div>';
+    h += '</div></div>';
+    return h;
+  }
+
+  // ---- cards sheet ---------------------------------------------------------
+  function cardSheetHTML(){
+    var counts = {};
+    db.items.forEach(function(e){ counts[e.card] = (counts[e.card]||0)+1; });
+    var h = '<div class="scrim" id="cardscrim"><div class="sheet">';
+    h += '<div class="sheethead"><span class="sheettitle">CARDS</span><button class="cancel" id="carddone">Done</button></div>';
+    h += '<div class="eyebrow" style="display:flex;gap:8px"><span style="flex:1.4;padding-left:24px">CARD</span><span style="flex:1">WHOSE</span><span style="width:30px"></span></div>';
+    db.cards.forEach(function(c){
+      var n = counts[c.id] || 0;
+      h += '<div class="cardrow"><span class="sw" style="background:'+c.color+'"></span>'+
+           '<input class="cname" data-cardname="'+c.id+'" value="'+esc(c.name)+'" autocapitalize="words" aria-label="Card name">'+
+           '<input class="chold" data-cardholder="'+c.id+'" value="'+esc(c.holder||'')+'" autocapitalize="words" aria-label="Whose card">'+
+           (n || db.cards.length === 1 ? '<span class="used">'+n+'</span>'
+              : '<button class="kill" data-killcard="'+c.id+'" aria-label="Remove card">&times;</button>')+
+           '</div>';
+    });
+    h += '<div class="sechead">Add a card</div>';
+    h += '<input id="ncname" class="field" style="margin-bottom:10px" placeholder="Card name, e.g. HSBC Visa" value="'+esc(state.newCardName)+'" autocapitalize="words" autocomplete="off">';
+    h += '<input id="nchold" class="field" style="margin-bottom:10px" placeholder="Whose card, e.g. Dad" value="'+esc(state.newCardHolder)+'" autocapitalize="words" autocomplete="off">';
+    h += '<div class="presets">';
+    HOLDERS.forEach(function(p){
+      h += '<button class="chip'+(state.newCardHolder===p?' on':'')+'" data-hpreset="'+p+'">'+p+'</button>';
+    });
+    h += '</div>';
+    h += '<button class="savebtn" id="addcard"'+(state.newCardName.trim()?'':' disabled')+'>Add card</button>';
+    h += '<div class="hint" style="margin-top:14px;margin-bottom:0">Pick a card at the top of the main screen to see only what went on it. New expenses go on that card, and you can switch cards when you add one. Cards with expenses show how many; empty ones can be removed.</div>';
+    h += '</div></div>';
+    return h;
+  }
+
+  function addCard(){
+    var name = state.newCardName.trim();
+    if(!name) return;
+    var c = {id:"k"+Date.now(), name:name, holder:state.newCardHolder.trim(), color:nextCardColor()};
+    db.cards.push(c);
+    state.newCardName = ""; state.newCardHolder = "";
+    save(); render();
+  }
+
+  // ---- family ----------------------------------------------------------------
+  // No server: each person shares a code (a compressed snapshot of their recent
+  // spending). Paste someone's code to link them; paste a newer one to update.
+  var CODE_TAG = "SPEND1";
+
+  function keysBack(n){
+    var out = [], now = new Date();
+    for(var i=0;i<n;i++){ var d = new Date(now.getFullYear(), now.getMonth()-i, 1); out.push(mkey(d.getFullYear(), d.getMonth())); }
+    return out;
+  }
+  function r2(x){ return Math.round(x*100)/100; }
+
+  // The same shape is used for you (full data) and for linked people (snapshot).
+  function myPerson(){
+    var c = {}, k = {}, mt = {};
+    db.cats.forEach(function(x){ c[x.id] = [x.label, x.color]; });
+    db.cards.forEach(function(x){ k[x.id] = [x.name, x.holder||""]; });
+    db.items.forEach(function(e){ var m = e.date.slice(0,7); mt[m] = r2((mt[m]||0) + e.amount); });
+    return {v:1, id:db.me.id, n:db.me.name || "Me", at:Date.now(), me:true,
+            b:db.budget, bm:db.budgets||{}, c:c, k:k, mt:mt,
+            it:db.items.map(function(e){ return [e.date, e.name, e.amount, e.category, e.card]; })};
+  }
+  function snapshot(){
+    var k3 = keysBack(3), k12 = keysBack(12);
+    var full = myPerson(), c = {}, k = {}, mt = {}, bm = {};
+    var it = full.it.filter(function(x){ return k3.indexOf(x[0].slice(0,7)) > -1; });
+    it.forEach(function(x){ c[x[3]] = full.c[x[3]] || ["Other","#8B9A93"]; k[x[4]] = full.k[x[4]] || ["Card",""]; });
+    k12.forEach(function(m){ if(full.mt[m]) mt[m] = full.mt[m]; if(typeof full.bm[m] === "number") bm[m] = full.bm[m]; });
+    return {v:1, id:full.id, n:full.n, at:full.at, b:full.b, bm:bm, c:c, k:k, mt:mt, it:it};
+  }
+
+  function b64u(bytes){
+    var s = "";
+    for(var i=0;i<bytes.length;i++) s += String.fromCharCode(bytes[i]);
+    return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,"");
+  }
+  function unb64u(str){
+    str = str.replace(/-/g,"+").replace(/_/g,"/");
+    while(str.length % 4) str += "=";
+    var s = atob(str), out = new Uint8Array(s.length);
+    for(var i=0;i<s.length;i++) out[i] = s.charCodeAt(i);
+    return out;
+  }
+  function makeCode(){
+    var json = JSON.stringify(snapshot());
+    var bytes = new TextEncoder().encode(json);
+    if(window.CompressionStream){
+      var stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+      return new Response(stream).arrayBuffer().then(function(buf){ return CODE_TAG+"z."+b64u(new Uint8Array(buf)); });
+    }
+    return Promise.resolve(CODE_TAG+"."+b64u(bytes));
+  }
+  function readCode(text){
+    var m = String(text).match(/SPEND1(z?)\.([A-Za-z0-9_-]+)/);
+    if(!m) return Promise.reject(new Error("That doesn't look like a Spend code."));
+    var bytes;
+    try { bytes = unb64u(m[2]); } catch(e){ return Promise.reject(new Error("The code is incomplete — copy the whole thing.")); }
+    var p;
+    if(m[1]){
+      if(!window.DecompressionStream) return Promise.reject(new Error("This browser can't open that code. Update iOS and try again."));
+      p = new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream("deflate-raw"))).text();
+    } else {
+      p = Promise.resolve(new TextDecoder().decode(bytes));
+    }
+    return p.then(function(json){
+      var o = JSON.parse(json);
+      if(!o || o.v !== 1 || !o.id || !Array.isArray(o.it)) throw new Error("bad");
+      return o;
+    }).catch(function(){
+      throw new Error("The code is incomplete or damaged — copy the whole thing, or ask them to share it again.");
+    });
+  }
+  function linkPerson(o){
+    if(o.id === db.me.id) throw new Error("That's your own code. Paste the code someone else sent you.");
+    var found = false;
+    db.family = db.family.map(function(p){
+      if(p.id !== o.id) return p;
+      found = true;
+      return o.at >= p.at ? o : p;
+    });
+    if(!found) db.family.push(o);
+    save();
+    return found;
+  }
+
+  function people(){ return [myPerson()].concat(db.family); }
+
+  function personMonth(p, key){
+    var its = p.it.filter(function(x){ return x[0].slice(0,7) === key; });
+    var spent = its.reduce(function(s,x){ return s + x[2]; }, 0);
+    var detail = its.length > 0;
+    if(!detail && p.mt && p.mt[key]) spent = p.mt[key];
+    var bud = (p.bm && typeof p.bm[key] === "number") ? p.bm[key] : (typeof p.b === "number" ? p.b : null);
+    // The yardstick for "saving": their budget, or else their own usual month.
+    var diff = null, basis = null;
+    var yard = null;
+    if(bud){ diff = bud - spent; basis = "budget"; yard = bud; }
+    else {
+      var p2 = key.split("-"), prev = [];
+      for(var i=1;i<=3;i++){
+        var d = new Date(+p2[0], +p2[1]-1-i, 1), kk = mkey(d.getFullYear(), d.getMonth());
+        if(p.mt && p.mt[kk]) prev.push(p.mt[kk]);
+      }
+      if(prev.length){
+        var usual = prev.reduce(function(s,x){ return s+x; },0)/prev.length;
+        // Part-way through the month, compare against the same share of a usual month.
+        var now = new Date();
+        if(key === mkey(now.getFullYear(), now.getMonth())){
+          usual *= now.getDate() / new Date(now.getFullYear(), now.getMonth()+1, 0).getDate();
+        }
+        diff = usual - spent; basis = "usual"; yard = usual;
+      }
+    }
+    // Share of the yardstick left over, so a bigger budget doesn't win by default.
+    var pct = (diff !== null && yard > 0) ? diff / yard : null;
+    return {its:its, spent:r2(spent), detail:detail, bud:bud, diff:diff, basis:basis, pct:pct};
+  }
+  function ago(ts){
+    var m = Math.round((Date.now() - ts)/60000);
+    if(m < 2) return "just now";
+    if(m < 60) return m+" min ago";
+    var h = Math.round(m/60); if(h < 24) return h+"h ago";
+    var d = Math.round(h/24); return d+" day"+(d===1?"":"s")+" ago";
+  }
+
+  function famHTML(){
+    var key = mkey(state.y, state.m);
+    var h = '<div class="scrim" id="famscrim"><div class="sheet">';
+    var ps = people();
+
+    // One person's month, opened from the list.
+    if(state.famPerson){
+      var p = ps.filter(function(x){ return x.id === state.famPerson; })[0];
+      if(p){
+        var pm = personMonth(p, key);
+        h += '<div class="sheethead"><button class="back" id="famback">&lsaquo; Family</button>'+
+             '<button class="cancel" id="famclose">Done</button></div>';
+        h += '<div class="sheettitle" style="text-align:center">'+esc(p.n).toUpperCase()+' &middot; '+MONTHS[state.m].toUpperCase()+'</div>';
+        var a = pm.spent.toFixed(2).split(".");
+        h += '<div class="fam-total" style="margin-top:12px"><span class="cur">AED</span><span class="big" style="font-size:40px">'+a[0]+'</span><span class="fils">.'+a[1]+'</span></div>';
+        if(!pm.detail){
+          h += '<div class="hint" style="text-align:center">'+(pm.spent ? 'Only the total was shared for this month.' : 'Nothing shared for this month.')+'</div>';
+        } else {
+          var cs = {}, ks = {};
+          pm.its.forEach(function(x){ cs[x[3]] = (cs[x[3]]||0)+x[2]; ks[x[4]] = (ks[x[4]]||0)+x[2]; });
+          h += '<div class="sechead">By category</div>';
+          Object.keys(cs).sort(function(a,b){ return cs[b]-cs[a]; }).forEach(function(id){
+            var cc = p.c[id] || ["Other","#8B9A93"];
+            h += '<div class="lrow"><span class="dot" style="background:'+cc[1]+'"></span><span class="nm">'+esc(cc[0])+'</span>'+
+                 '<span class="pc">'+Math.round(cs[id]/pm.spent*100)+'%</span><span class="am">'+cs[id].toFixed(2)+'</span></div>';
+          });
+          if(Object.keys(ks).length > 1){
+            h += '<div class="sechead">By card</div>';
+            Object.keys(ks).sort(function(a,b){ return ks[b]-ks[a]; }).forEach(function(id){
+              var kc = p.k[id] || ["Card",""];
+              h += '<div class="lrow"><span class="nm">'+esc(kc[0])+(kc[1] ? ' <span style="color:var(--muted);font-size:12px">'+esc(kc[1])+'</span>' : '')+'</span>'+
+                   '<span class="am">'+ks[id].toFixed(2)+'</span></div>';
+            });
+          }
+          h += '<div class="sechead">Expenses</div>';
+          pm.its.slice().sort(function(a,b){ return a[0] < b[0] ? 1 : -1; }).forEach(function(x){
+            var cc = p.c[x[3]] || ["Other","#8B9A93"], kc = p.k[x[4]] || ["Card",""], dd = x[0].split("-");
+            h += '<div class="qrow"><span class="dot" style="background:'+cc[1]+'"></span>'+
+                 '<span class="qmid"><span class="qn">'+esc(x[1])+'</span>'+
+                 '<span class="qd">'+esc(cc[0])+' &middot; '+esc(kc[0])+' &middot; '+(+dd[2])+' '+MONTHS[+dd[1]-1].slice(0,3)+'</span></span>'+
+                 '<span class="qa">'+x[2].toFixed(2)+'</span></div>';
+          });
+        }
+        h += '</div></div>';
+        return h;
+      }
+      state.famPerson = null;
+    }
+
+    h += '<div class="sheethead"><span class="sheettitle">FAMILY &middot; '+MONTHS[state.m].toUpperCase()+' '+state.y+'</span>'+
+         '<button class="cancel" id="famclose">Done</button></div>';
+
+    if(!db.family.length){
+      h += '<div class="hint" style="margin-top:0">Link your partner or family to see everyone&rsquo;s spending together &mdash; the total, who&rsquo;s saving the most, and where the money is going.</div>';
+    } else {
+      var rows = ps.map(function(p){ return {p:p, m:personMonth(p, key)}; });
+      var all = rows.reduce(function(s,r){ return s + r.m.spent; }, 0);
+      var peak = Math.max.apply(null, rows.map(function(r){ return r.m.spent; }).concat([1]));
+      var a2 = all.toFixed(2).split(".");
+      h += '<div class="fam-total"><span class="cur">AED</span><span class="big" style="font-size:44px">'+a2[0]+'</span><span class="fils">.'+a2[1]+'</span></div>';
+      h += '<div class="count" style="margin-top:0">TOGETHER &middot; '+rows.length+' PEOPLE</div>';
+
+      var ranked = rows.filter(function(r){ return r.m.pct !== null; })
+                       .sort(function(a,b){ return b.m.pct - a.m.pct; });
+      if(ranked.length && ranked[0].m.diff > 0){
+        var w = ranked[0];
+        h += '<div class="crown">Saving the most: <b>'+esc(w.p.n)+'</b> &mdash; AED '+w.m.diff.toFixed(0)+
+             (w.m.basis === "budget" ? ' under their budget' : ' less than their usual month')+
+             ' ('+Math.round(w.m.pct*100)+'% saved).</div>';
+      } else if(ranked.length){
+        h += '<div class="crown">Nobody is under budget or below their usual month yet.</div>';
+      }
+
+      h += '<div class="sechead">Who spent what</div>';
+      rows.sort(function(a,b){ return b.m.spent - a.m.spent; }).forEach(function(r, i){
+        var st = "", cls = "";
+        if(r.m.diff !== null){
+          var word = r.m.basis === "budget" ? "budget" : "usual";
+          if(r.m.diff >= 0){ st = r2(r.m.diff).toFixed(0)+(word==="budget" ? " under budget" : " below usual"); cls = " good"; }
+          else { st = r2(-r.m.diff).toFixed(0)+(word==="budget" ? " over budget" : " above usual"); cls = " bad"; }
+        }
+        var share = all ? Math.round(r.m.spent/all*100)+"% of total" : "";
+        var upd = r.p.me ? "you" : "updated "+ago(r.p.at);
+        h += '<button class="person" data-person="'+esc(r.p.id)+'">'+
+             '<span class="top"><span class="pn">'+esc(r.p.n)+'</span><span class="pa">'+r.m.spent.toFixed(2)+'</span></span>'+
+             '<span class="pbar"><div style="width:'+(r.m.spent/peak*100)+'%;background:'+CARD_COLORS[i % CARD_COLORS.length]+'"></div></span>'+
+             '<span class="ps'+cls+'">'+[share, st, upd].filter(Boolean).join(" &middot; ")+'</span></button>';
+      });
+
+      // Where the family's money is going, merged by category name.
+      var cm = {};
+      rows.forEach(function(r){
+        r.m.its.forEach(function(x){
+          var cc = r.p.c[x[3]] || ["Other","#8B9A93"], k = cc[0].toLowerCase();
+          if(!cm[k]) cm[k] = {label:cc[0], color:cc[1], total:0};
+          cm[k].total += x[2];
+        });
+      });
+      var cl = Object.keys(cm).map(function(k){ return cm[k]; }).sort(function(a,b){ return b.total-a.total; });
+      if(cl.length){
+        var ct = cl.reduce(function(s,c){ return s+c.total; },0);
+        h += '<div class="sechead">Where it&rsquo;s going</div>';
+        h += '<div class="bar" style="margin-top:0;margin-bottom:6px">';
+        cl.forEach(function(c){ h += '<span class="seg" style="flex:'+c.total+';background:'+c.color+'"></span>'; });
+        h += '</div>';
+        cl.forEach(function(c){
+          h += '<div class="lrow"><span class="dot" style="background:'+c.color+'"></span><span class="nm">'+esc(c.label)+'</span>'+
+               '<span class="pc">'+Math.round(c.total/ct*100)+'%</span><span class="am">'+c.total.toFixed(2)+'</span></div>';
+        });
+      }
+      h += '<div class="hint">Tap a person to see their expenses. Use the arrows on the main screen to change month.</div>';
+    }
+
+    // Linking.
+    h += '<div class="sechead">Your name</div>';
+    h += '<input id="myname" class="field" placeholder="How family will see you, e.g. Sai" value="'+esc(db.me.name)+'" autocapitalize="words" autocomplete="off">';
+
+    h += '<div class="sechead">Share yours</div>';
+    h += '<button class="ghost" id="sharecode"'+(db.me.name ? '' : ' disabled style="opacity:.5"')+'>'+
+         (db.me.name ? 'Share my code' : 'Add your name to share')+'</button>';
+    if(state.myCode){
+      h += '<textarea class="codebox" id="codebox" readonly>'+esc(state.myCode)+'</textarea>';
+    }
+
+    h += '<div class="sechead">Link someone</div>';
+    h += '<textarea class="codebox" id="joincode" placeholder="Paste the code they sent you" autocapitalize="none" spellcheck="false">'+esc(state.joinText)+'</textarea>';
+    h += '<button class="savebtn" id="joinbtn" style="margin-top:10px"'+(state.joinText.trim() ? '' : ' disabled')+'>Link</button>';
+    if(state.famMsg) h += '<div class="note '+(state.famMsgOk ? 'ok' : 'err')+'">'+esc(state.famMsg)+'</div>';
+
+    if(db.family.length){
+      h += '<div class="sechead">Linked</div>';
+      db.family.forEach(function(p){
+        h += '<div class="mem"><span class="mn">'+esc(p.n)+'</span><span class="mu">'+ago(p.at)+'</span>'+
+             '<button class="kill" data-unlink="'+esc(p.id)+'" aria-label="Unlink">&times;</button></div>';
+      });
+    }
+    h += '<div class="hint">Nothing is uploaded anywhere. Your code holds your last 3 months of expenses and your monthly totals for the year &mdash; only send it to people you&rsquo;re happy to see that. Codes are snapshots, so send a fresh one whenever you want them to see your latest.</div>';
     h += '</div></div>';
     return h;
   }
@@ -849,6 +1278,7 @@
       state.text = ""; state.cat = null; state.auto = true;
       state.adding = false; state.newName = "";
       state.date = inMonth ? iso(now) : mkey(state.y,state.m)+"-01";
+      state.entryCard = state.card || db.lastCard;
       state.sheet = true; render();
       var el = document.getElementById("entry"); if(el) el.focus();
     };
@@ -989,6 +1419,129 @@
     }
     if(cc2) cc2.onclick = doCreate2;
     if(nn2) nn2.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); doCreate2(); } };
+
+    // ---- cards
+    document.querySelectorAll("[data-card]").forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute("data-card") || null;
+        state.card = (id && state.card !== id) ? id : null;
+        state.filter = null; state.openRow = null; render();
+      };
+    });
+    document.querySelectorAll("[data-ecard]").forEach(function(b){
+      b.onclick = function(){
+        state.entryCard = b.getAttribute("data-ecard");
+        document.querySelectorAll("[data-ecard]").forEach(function(x){
+          x.className = "ccard" + (x.getAttribute("data-ecard") === state.entryCard ? " on" : "");
+        });
+      };
+    });
+    var ocd = document.getElementById("ocards");
+    if(ocd) ocd.onclick = function(){ state.cardSheet = true; state.newCardName = ""; state.newCardHolder = ""; render(); };
+    var cdd = document.getElementById("carddone");
+    if(cdd) cdd.onclick = function(){ state.cardSheet = false; render(); };
+    var cds = document.getElementById("cardscrim");
+    if(cds) cds.onclick = function(ev){ if(ev.target === cds){ state.cardSheet = false; render(); } };
+    document.querySelectorAll("[data-cardname]").forEach(function(inp){
+      inp.onchange = function(){
+        var v = this.value.trim(), id = inp.getAttribute("data-cardname");
+        if(!v){ this.value = cardOf(id).name; return; }
+        cardOf(id).name = v; save();
+      };
+    });
+    document.querySelectorAll("[data-cardholder]").forEach(function(inp){
+      inp.onchange = function(){ cardOf(inp.getAttribute("data-cardholder")).holder = this.value.trim(); save(); };
+    });
+    document.querySelectorAll("[data-killcard]").forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute("data-killcard");
+        db.cards = db.cards.filter(function(c){ return c.id !== id; });
+        if(db.lastCard === id) db.lastCard = db.cards[0].id;
+        if(state.card === id) state.card = null;
+        save(); render();
+      };
+    });
+    var ncn = document.getElementById("ncname"), nch = document.getElementById("nchold");
+    if(ncn){
+      ncn.oninput = function(){
+        state.newCardName = this.value;
+        var b = document.getElementById("addcard"); if(b) b.disabled = !this.value.trim();
+      };
+      ncn.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); if(nch) nch.focus(); } };
+    }
+    if(nch){
+      nch.oninput = function(){ state.newCardHolder = this.value; };
+      nch.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); addCard(); } };
+    }
+    document.querySelectorAll("[data-hpreset]").forEach(function(b){
+      b.onclick = function(){ state.newCardHolder = b.getAttribute("data-hpreset"); render(); };
+    });
+    var adc = document.getElementById("addcard");
+    if(adc) adc.onclick = addCard;
+
+    // ---- family
+    var ofm = document.getElementById("ofamily");
+    if(ofm) ofm.onclick = function(){
+      state.famSheet = true; state.famPerson = null; state.famMsg = ""; state.myCode = ""; render();
+    };
+    function closeFam(){ state.famSheet = false; state.famPerson = null; render(); }
+    var fcl = document.getElementById("famclose");
+    if(fcl) fcl.onclick = closeFam;
+    var fsc = document.getElementById("famscrim");
+    if(fsc) fsc.onclick = function(ev){ if(ev.target === fsc) closeFam(); };
+    var fbk = document.getElementById("famback");
+    if(fbk) fbk.onclick = function(){ state.famPerson = null; render(); };
+    document.querySelectorAll("[data-person]").forEach(function(b){
+      b.onclick = function(){ state.famPerson = b.getAttribute("data-person"); render(); };
+    });
+    var myn = document.getElementById("myname");
+    if(myn) myn.onchange = function(){ db.me.name = this.value.trim(); state.myCode = ""; save(); render(); };
+    var shc = document.getElementById("sharecode");
+    if(shc) shc.onclick = function(){
+      if(!db.me.name) return;
+      makeCode().then(function(code){
+        state.myCode = code;
+        var text = db.me.name+" wants to link on Spend. Open Spend, tap Family, and paste this under Link someone:\n\n"+code;
+        if(navigator.share){
+          return navigator.share({text:text}).then(function(){
+            state.famMsg = ""; render();
+          }, function(){ render(); });
+        }
+        if(navigator.clipboard && navigator.clipboard.writeText){
+          return navigator.clipboard.writeText(text).then(function(){
+            state.famMsg = "Copied — paste it to them in WhatsApp or iMessage."; state.famMsgOk = true; render();
+          }, function(){ render(); });
+        }
+        render();
+      }).catch(function(){
+        state.famMsg = "Couldn't make a code on this browser."; state.famMsgOk = false; render();
+      });
+    };
+    var cbx = document.getElementById("codebox");
+    if(cbx) cbx.onfocus = function(){ this.select(); };
+    var jc = document.getElementById("joincode");
+    if(jc) jc.oninput = function(){
+      state.joinText = this.value;
+      var b = document.getElementById("joinbtn"); if(b) b.disabled = !this.value.trim();
+    };
+    var jb = document.getElementById("joinbtn");
+    if(jb) jb.onclick = function(){
+      readCode(state.joinText).then(function(o){
+        var updated = linkPerson(o);
+        state.joinText = "";
+        state.famMsg = updated ? o.n+" is updated." : "Linked with "+o.n+".";
+        state.famMsgOk = true; render();
+      }).catch(function(e){
+        state.famMsg = e.message; state.famMsgOk = false; render();
+      });
+    };
+    document.querySelectorAll("[data-unlink]").forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute("data-unlink");
+        db.family = db.family.filter(function(p){ return p.id !== id; });
+        state.famMsg = ""; save(); render();
+      };
+    });
   }
 
   function saveBudget(){
@@ -1031,8 +1584,10 @@
       name: p.name,
       amount: Math.round(p.amount * 100) / 100,
       category: cat,
+      card: cardExists(state.entryCard) ? state.entryCard : db.cards[0].id,
       date: state.date
     });
+    db.lastCard = db.items[0].card;
     var d = state.date.split("-");
     state.y = +d[0]; state.m = +d[1]-1;
     state.sheet = false; state.filter = null;
