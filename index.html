@@ -475,10 +475,11 @@
     card: null,                 // card filter on the main screen; null = all cards
     entryCard: null,            // card chosen in the add sheet
     cardSheet: false, newCardName: "", newCardHolder: "",
-    famSheet: false, famPerson: null, myCode: "", joinText: "", famMsg: "", famMsgOk: true
+    famSheet: false, famPerson: null, myCode: "", joinText: "", famMsg: "", famMsgOk: true,
+    syncSetup: false, sbUrl: "", sbKey: "", confirmLeave: false
   };
 
-  function save(){ if(!write(db)) render(); }
+  function save(){ if(!write(db)) render(); if(typeof sync === "object" && sync && sync.code) schedulePush(); }
 
   function render(){
     var key = mkey(state.y, state.m);
@@ -1026,7 +1027,174 @@
     return found;
   }
 
-  function people(){ return [myPerson()].concat(db.family); }
+  // People shared by code, plus people synced live (live wins if both).
+  function people(){
+    var live = (sync.code && sync.people) || [];
+    var ids = live.map(function(p){ return p.id; });
+    return [myPerson()].concat(live, db.family.filter(function(p){ return ids.indexOf(p.id) === -1; }));
+  }
+
+  // ---- live sync (Supabase) ------------------------------------------------
+  // Talks to Supabase over plain fetch: anonymous sign-in, then one row per
+  // person per family holding the same snapshot the share codes use.
+  var SYNC_KEY = "spend:sync";
+  var sync = (function(){
+    try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch(e){ return {}; }
+  })();
+  function saveSync(){ try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch(e){} }
+
+  function keyProblem(k){
+    if(/^sb_secret_/.test(k)) return "That's the secret key. Use the publishable key instead — the secret one must never go in an app.";
+    if(/^eyJ/.test(k)){
+      try {
+        var role = JSON.parse(atob(k.split(".")[1].replace(/-/g,"+").replace(/_/g,"/"))).role;
+        if(role === "service_role") return "That's the service_role key. Use the anon (public) key instead — the service key must never go in an app.";
+      } catch(e){ return "That key doesn't look right."; }
+      return null;
+    }
+    if(/^sb_publishable_/.test(k)) return null;
+    return "Paste the publishable key (starts with sb_publishable_) from Project Settings → API Keys.";
+  }
+
+  function sb(path, method, body, useToken, prefer){
+    var headers = {"apikey": sync.key, "Content-Type": "application/json",
+                   "Authorization": "Bearer " + (useToken ? sync.at : sync.key)};
+    if(prefer) headers["Prefer"] = prefer;
+    return fetch(sync.url + path, {method: method || "GET", headers: headers,
+                                   body: body === undefined ? undefined : JSON.stringify(body)})
+      .then(function(r){
+        return r.text().then(function(t){
+          var j = null; try { j = t ? JSON.parse(t) : null; } catch(e){}
+          if(!r.ok){
+            var msg = (j && (j.message || j.msg || j.error_description || j.error)) || ("Error "+r.status);
+            var err = new Error(msg); err.status = r.status; throw err;
+          }
+          return j;
+        });
+      });
+  }
+  function takeSession(j){
+    sync.at = j.access_token; sync.rt = j.refresh_token;
+    sync.exp = Date.now() + (j.expires_in || 3600) * 1000;
+    if(j.user && j.user.id) sync.uid = j.user.id;
+    saveSync();
+  }
+  function signInFresh(){
+    return sb("/auth/v1/signup", "POST", {data:{}}).then(function(j){
+      if(!j || !j.access_token) throw new Error("Anonymous sign-ins are off. Turn them on in Supabase → Authentication → Sign In / Providers.");
+      takeSession(j);
+    }).catch(function(e){
+      if(/anonymous|disabled|not enabled|signups not allowed/i.test(e.message))
+        throw new Error("Anonymous sign-ins are off. Turn them on in Supabase → Authentication → Sign In / Providers.");
+      throw e;
+    });
+  }
+  function ensureAuth(){
+    if(sync.at && sync.exp > Date.now() + 60000) return Promise.resolve();
+    if(sync.rt){
+      return sb("/auth/v1/token?grant_type=refresh_token", "POST", {refresh_token: sync.rt})
+        .then(takeSession, function(e){
+          if(e.status && e.status < 500){ sync.at = sync.rt = null; return signInFresh(); }
+          throw e;
+        });
+    }
+    return signInFresh();
+  }
+  function rpc(fn, args){ return ensureAuth().then(function(){ return sb("/rest/v1/rpc/"+fn, "POST", args, true); }); }
+
+  function syncConnect(url, key){
+    url = String(url||"").trim().replace(/\/+$/, "").replace(/\/rest\/v1$/, "");
+    key = String(key||"").trim();
+    if(!/^https:\/\/[^\s/]+$/.test(url)) return Promise.reject(new Error("Paste the Project URL, like https://abcd.supabase.co"));
+    var bad = keyProblem(key);
+    if(bad) return Promise.reject(new Error(bad));
+    sync = {url:url, key:key}; saveSync();
+    return ensureAuth().catch(function(e){ sync = {}; saveSync(); throw e; });
+  }
+  function syncCreate(){
+    return rpc("create_family", {p_name: db.me.name, p_snapshot: snapshot()}).then(function(code){
+      sync.code = code; sync.pushedAt = Date.now(); saveSync();
+      return syncPull();
+    });
+  }
+  function syncJoin(url, key, code){
+    var start = (sync.url === url && sync.key === key) ? Promise.resolve() : syncConnect(url, key);
+    return start.then(function(){
+      return rpc("join_family", {p_code: code, p_name: db.me.name || "Someone", p_snapshot: snapshot()});
+    }).then(function(){
+      sync.code = code; sync.pushedAt = Date.now(); saveSync();
+      return syncPull();
+    });
+  }
+  function syncPush(){
+    if(!sync.code || !navigator.onLine) return Promise.resolve();
+    return rpc("join_family", {p_code: sync.code, p_name: db.me.name || "Someone", p_snapshot: snapshot()})
+      .then(function(){ sync.pushedAt = Date.now(); sync.err = ""; saveSync(); });
+  }
+  function syncPull(){
+    if(!sync.code || !navigator.onLine) return Promise.resolve();
+    return ensureAuth().then(function(){
+      return sb("/rest/v1/members?select=user_id,name,snapshot,updated_at", "GET", undefined, true);
+    }).then(function(rows){
+      sync.people = (rows || []).filter(function(r){
+        return r.user_id !== sync.uid && r.snapshot && r.snapshot.id !== db.me.id && Array.isArray(r.snapshot.it);
+      }).map(function(r){
+        var o = r.snapshot; o.n = r.name; o.at = Date.parse(r.updated_at) || o.at; o.live = true;
+        return o;
+      }).sort(function(a,b){ return b.at - a.at; }).filter(function(o, i, all){
+        for(var j=0;j<i;j++){ if(all[j].id === o.id) return false; }   // newest row per phone
+        return true;
+      });
+      sync.pulledAt = Date.now(); sync.err = ""; saveSync();
+    });
+  }
+  function syncLeave(){
+    var uid = sync.uid;
+    var done = function(){ sync.code = null; sync.people = []; saveSync(); };
+    return ensureAuth().then(function(){
+      return sb("/rest/v1/members?user_id=eq."+encodeURIComponent(uid), "DELETE", undefined, true);
+    }).then(done, done);
+  }
+  var syncBusy = false;
+  function syncNow(){
+    if(!sync.code || syncBusy) return Promise.resolve();
+    syncBusy = true;
+    return syncPush().then(syncPull).then(function(){
+      syncBusy = false; render();
+    }, function(e){
+      syncBusy = false; sync.err = e.message; saveSync(); render();
+    });
+  }
+  var pushTimer = null;
+  function schedulePush(){
+    if(!sync.code) return;
+    clearTimeout(pushTimer);
+    pushTimer = setTimeout(function(){ syncPush().catch(function(e){ sync.err = e.message; saveSync(); }); }, 1500);
+  }
+
+  var INVITE_TAG = "SPENDFAM";
+  function makeInvite(){
+    return INVITE_TAG + "." + b64u(new TextEncoder().encode(JSON.stringify({u:sync.url, k:sync.key, c:sync.code})));
+  }
+  function readInvite(text){
+    var m = String(text).match(/SPENDFAM\.([A-Za-z0-9_-]+)/);
+    if(!m) return null;
+    try {
+      var o = JSON.parse(new TextDecoder().decode(unb64u(m[1])));
+      if(o && o.u && o.k && o.c) return o;
+    } catch(e){}
+    throw new Error("The invite is incomplete — copy the whole thing.");
+  }
+
+  function shareText(text, copiedMsg){
+    if(navigator.share) return navigator.share({text:text}).catch(function(){});
+    if(navigator.clipboard && navigator.clipboard.writeText){
+      return navigator.clipboard.writeText(text).then(function(){
+        state.famMsg = copiedMsg; state.famMsgOk = true; render();
+      }, function(){});
+    }
+    return Promise.resolve();
+  }
 
   function personMonth(p, key){
     var its = p.it.filter(function(x){ return x[0].slice(0,7) === key; });
@@ -1118,7 +1286,7 @@
     h += '<div class="sheethead"><span class="sheettitle">FAMILY &middot; '+MONTHS[state.m].toUpperCase()+' '+state.y+'</span>'+
          '<button class="cancel" id="famclose">Done</button></div>';
 
-    if(!db.family.length){
+    if(ps.length < 2){
       h += '<div class="hint" style="margin-top:0">Link your partner or family to see everyone&rsquo;s spending together &mdash; the total, who&rsquo;s saving the most, and where the money is going.</div>';
     } else {
       var rows = ps.map(function(p){ return {p:p, m:personMonth(p, key)}; });
@@ -1183,26 +1351,54 @@
     h += '<div class="sechead">Your name</div>';
     h += '<input id="myname" class="field" placeholder="How family will see you, e.g. Sai" value="'+esc(db.me.name)+'" autocapitalize="words" autocomplete="off">';
 
-    h += '<div class="sechead">Share yours</div>';
-    h += '<button class="ghost" id="sharecode"'+(db.me.name ? '' : ' disabled style="opacity:.5"')+'>'+
-         (db.me.name ? 'Share my code' : 'Add your name to share')+'</button>';
-    if(state.myCode){
-      h += '<textarea class="codebox" id="codebox" readonly>'+esc(state.myCode)+'</textarea>';
+    h += '<div class="sechead">Live sync</div>';
+    if(sync.code){
+      var cc2 = sync.code.slice(0,5)+"-"+sync.code.slice(5);
+      var st2 = sync.err ? '<span style="color:var(--flag)">'+esc(sync.err)+'</span>'
+              : (syncBusy ? 'Syncing…' : (sync.pulledAt ? 'Synced '+ago(sync.pulledAt) : 'Not synced yet'));
+      h += '<div class="crown" style="margin-top:0">On &middot; family code <b>'+cc2+'</b><br>'+st2+'</div>';
+      h += '<button class="ghost" id="invite"'+(db.me.name ? '' : ' disabled style="opacity:.5"')+'>'+(db.me.name ? 'Invite someone' : 'Add your name to invite')+'</button>';
+      h += '<div style="display:flex;gap:10px"><button class="ghost" id="syncnow">Sync now</button>'+
+           '<button class="ghost" id="syncleave" style="color:var(--flag)">'+(state.confirmLeave ? 'Tap again to leave' : 'Leave family')+'</button></div>';
+    } else if(sync.url){
+      h += '<div class="hint" style="margin-top:0">Connected to Supabase. Start a family and invite people, or paste an invite below.</div>';
+      h += '<button class="savebtn" id="famstart"'+(db.me.name && !syncBusy ? '' : ' disabled')+'>'+(db.me.name ? 'Start a family' : 'Add your name first')+'</button>';
+      h += '<button class="ghost" id="syncreset" style="margin-top:10px">Disconnect</button>';
+    } else if(state.syncSetup){
+      h += '<div class="hint" style="margin-top:0">Only one person sets this up. Everyone else just pastes the invite.</div>';
+      h += '<input id="sburl" class="field" style="margin-bottom:10px" placeholder="Project URL — https://xxxx.supabase.co" value="'+esc(state.sbUrl)+'" autocapitalize="none" autocomplete="off" spellcheck="false">';
+      h += '<input id="sbkey" class="field" style="margin-bottom:10px" placeholder="Publishable key — sb_publishable_…" value="'+esc(state.sbKey)+'" autocapitalize="none" autocomplete="off" spellcheck="false">';
+      h += '<button class="savebtn" id="sbconnect"'+(syncBusy ? ' disabled' : '')+'>'+(syncBusy ? 'Connecting…' : 'Connect')+'</button>';
+    } else {
+      h += '<div class="hint" style="margin-top:0">Everyone&rsquo;s spending updates by itself on every phone. Needs a free Supabase project, set up once.</div>';
+      h += '<button class="ghost" id="syncsetup">Set up live sync</button>';
     }
 
     h += '<div class="sechead">Link someone</div>';
-    h += '<textarea class="codebox" id="joincode" placeholder="Paste the code they sent you" autocapitalize="none" spellcheck="false">'+esc(state.joinText)+'</textarea>';
-    h += '<button class="savebtn" id="joinbtn" style="margin-top:10px"'+(state.joinText.trim() ? '' : ' disabled')+'>Link</button>';
+    h += '<textarea class="codebox" id="joincode" placeholder="Paste the invite or code they sent you" autocapitalize="none" spellcheck="false">'+esc(state.joinText)+'</textarea>';
+    h += '<button class="savebtn" id="joinbtn" style="margin-top:10px"'+(state.joinText.trim() && !syncBusy ? '' : ' disabled')+'>Link</button>';
     if(state.famMsg) h += '<div class="note '+(state.famMsgOk ? 'ok' : 'err')+'">'+esc(state.famMsg)+'</div>';
 
+    if(!sync.code){
+      h += '<div class="sechead">Or share a one-off code</div>';
+      h += '<button class="ghost" id="sharecode"'+(db.me.name ? '' : ' disabled style="opacity:.5"')+'>'+
+           (db.me.name ? 'Share my code' : 'Add your name to share')+'</button>';
+      if(state.myCode){
+        h += '<textarea class="codebox" id="codebox" readonly>'+esc(state.myCode)+'</textarea>';
+      }
+    }
+
     if(db.family.length){
-      h += '<div class="sechead">Linked</div>';
+      h += '<div class="sechead">Linked by code</div>';
       db.family.forEach(function(p){
         h += '<div class="mem"><span class="mn">'+esc(p.n)+'</span><span class="mu">'+ago(p.at)+'</span>'+
              '<button class="kill" data-unlink="'+esc(p.id)+'" aria-label="Unlink">&times;</button></div>';
       });
     }
-    h += '<div class="hint">Nothing is uploaded anywhere. Your code holds your last 3 months of expenses and your monthly totals for the year &mdash; only send it to people you&rsquo;re happy to see that. Codes are snapshots, so send a fresh one whenever you want them to see your latest.</div>';
+    h += '<div class="hint">'+(sync.code
+      ? 'Your last 3 months of expenses and your monthly totals for the year are shared with everyone in this family, and update when you add or change an expense.'
+      : 'One-off codes are snapshots: nothing is uploaded, and they need a fresh code to see your latest. Each holds your last 3 months of expenses and monthly totals for the year.')+
+      ' Only link people you&rsquo;re happy to see that.</div>';
     h += '</div></div>';
     return h;
   }
@@ -1482,7 +1678,52 @@
     // ---- family
     var ofm = document.getElementById("ofamily");
     if(ofm) ofm.onclick = function(){
-      state.famSheet = true; state.famPerson = null; state.famMsg = ""; state.myCode = ""; render();
+      state.famSheet = true; state.famPerson = null; state.famMsg = ""; state.myCode = ""; state.confirmLeave = false;
+      render(); syncNow();
+    };
+    var sss = document.getElementById("syncsetup");
+    if(sss) sss.onclick = function(){ state.syncSetup = true; state.famMsg = ""; render(); };
+    var sbu = document.getElementById("sburl");
+    if(sbu) sbu.oninput = function(){ state.sbUrl = this.value; };
+    var sbk = document.getElementById("sbkey");
+    if(sbk) sbk.oninput = function(){ state.sbKey = this.value; };
+    var sbc = document.getElementById("sbconnect");
+    if(sbc) sbc.onclick = function(){
+      syncBusy = true; state.famMsg = ""; render();
+      syncConnect(state.sbUrl, state.sbKey).then(function(){
+        syncBusy = false; state.syncSetup = false; state.sbKey = "";
+        state.famMsg = "Connected."; state.famMsgOk = true; render();
+      }).catch(function(e){
+        syncBusy = false;
+        state.famMsg = /Failed to fetch|NetworkError|Load failed/i.test(e.message) ? "Couldn't reach that URL. Check it and your connection." : e.message;
+        state.famMsgOk = false; render();
+      });
+    };
+    var fst = document.getElementById("famstart");
+    if(fst) fst.onclick = function(){
+      syncBusy = true; state.famMsg = ""; render();
+      syncCreate().then(function(){
+        syncBusy = false; state.famMsg = "Family started. Tap Invite someone to add people."; state.famMsgOk = true; render();
+      }).catch(function(e){
+        syncBusy = false;
+        state.famMsg = /create_family|function|schema cache/i.test(e.message) ? "The database isn't set up yet — run supabase.sql in the Supabase SQL Editor." : e.message;
+        state.famMsgOk = false; render();
+      });
+    };
+    var srs = document.getElementById("syncreset");
+    if(srs) srs.onclick = function(){ sync = {}; saveSync(); state.famMsg = ""; render(); };
+    var inv = document.getElementById("invite");
+    if(inv) inv.onclick = function(){
+      var text = db.me.name+" invited you to share spending on Spend. Open Spend, tap Family, and paste this under Link someone:\n\n"+makeInvite();
+      shareText(text, "Invite copied — paste it to them in WhatsApp or iMessage.");
+    };
+    var snw = document.getElementById("syncnow");
+    if(snw) snw.onclick = function(){ syncBusy = false; sync.err = ""; syncNow(); render(); };
+    var slv = document.getElementById("syncleave");
+    if(slv) slv.onclick = function(){
+      if(!state.confirmLeave){ state.confirmLeave = true; render(); return; }
+      state.confirmLeave = false;
+      syncLeave().then(function(){ state.famMsg = "You left the family."; state.famMsgOk = true; render(); });
     };
     function closeFam(){ state.famSheet = false; state.famPerson = null; render(); }
     var fcl = document.getElementById("famclose");
@@ -1526,6 +1767,23 @@
     };
     var jb = document.getElementById("joinbtn");
     if(jb) jb.onclick = function(){
+      var inv;
+      try { inv = readInvite(state.joinText); }
+      catch(e){ state.famMsg = e.message; state.famMsgOk = false; render(); return; }
+      if(inv){
+        if(!db.me.name){ state.famMsg = "Add your name first so they know who you are."; state.famMsgOk = false; render(); return; }
+        if(sync.code && sync.code !== inv.c){ state.famMsg = "You're already in a family. Leave it first, then paste this invite."; state.famMsgOk = false; render(); return; }
+        syncBusy = true; state.famMsg = "Joining…"; state.famMsgOk = true; render();
+        syncJoin(inv.u, inv.k, inv.c).then(function(){
+          syncBusy = false; state.joinText = "";
+          var n = (sync.people||[]).map(function(p){ return p.n; });
+          state.famMsg = "You're in. "+(n.length ? "Now syncing with "+n.join(", ")+"." : "They'll show up as soon as they sync.");
+          state.famMsgOk = true; render();
+        }).catch(function(e){
+          syncBusy = false; state.famMsg = e.message; state.famMsgOk = false; render();
+        });
+        return;
+      }
       readCode(state.joinText).then(function(o){
         var updated = linkPerson(o);
         state.joinText = "";
@@ -1595,6 +1853,13 @@
   }
 
   render();
+
+  // Keep the family up to date: on open, when you come back to the app,
+  // when the connection returns, and every 30s while Family is open.
+  if(sync.code){ syncNow(); }
+  document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncNow(); });
+  window.addEventListener("online", function(){ syncNow(); });
+  setInterval(function(){ if(state.famSheet && !document.hidden) syncNow(); }, 30000);
 })();
 </script>
 <script>
