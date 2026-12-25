@@ -8,13 +8,14 @@
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="default">
 <meta name="apple-mobile-web-app-title" content="Spend">
-<meta name="theme-color" content="#E9ECE4">
+<meta name="theme-color" content="#F1F3F6">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
 <style>
   :root{
-    --paper:#E9ECE4; --card:#F8F9F4; --ink:#122720; --inkSoft:#42574E;
-    --muted:#8B9A93; --line:#D5DACE; --accent:#1F6F5C; --flag:#8C3B26;
-    --mono: ui-monospace, SFMono-Regular, "SF Mono", Menlo, monospace;
+    --paper:#F1F3F6; --card:#FFFFFF; --ink:#16202A; --inkSoft:#3E4B58;
+    --muted:#7B8695; --line:#E2E6EB; --accent:#0E7A5E; --flag:#C2412D;
+    /* Numbers in SF Pro Rounded: friendly money, digits that line up. */
+    --mono: ui-rounded, "SF Pro Rounded", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
     --sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, sans-serif;
   }
   *{box-sizing:border-box; -webkit-tap-highlight-color:transparent;}
@@ -119,7 +120,7 @@
   .warn{margin:0 20px 12px;padding:12px 16px;border-radius:12px;background:#F6E3DE;color:var(--flag);font-size:13px;}
 
   .footer{position:fixed;left:0;right:0;bottom:0;padding:32px 20px calc(20px + env(safe-area-inset-bottom));
-    background:linear-gradient(to top, var(--paper) 55%, rgba(233,236,228,0));}
+    background:linear-gradient(to top, var(--paper) 55%, rgba(241,243,246,0));}
   .addbtn{display:block;width:100%;max-width:420px;margin:0 auto;padding:16px;border-radius:16px;
     background:var(--ink);color:var(--card);font-size:15px;}
 
@@ -238,6 +239,97 @@
   .back{font-size:14px;color:var(--muted);}
   .note{font-size:12px;margin:8px 2px 12px;}
   .note.ok{color:var(--accent);} .note.err{color:var(--flag);}
+  /* ---- redesign ---- */
+  body{font-variant-numeric:tabular-nums;}
+  .sechead,.eyebrow,.sheettitle,.count,.dayhead,.qsum,.stat .k,.dcenter .lab,.goal .gd,.person .ps,.ccard .ch,.bline,.monthlbl{
+    font-family:var(--sans);letter-spacing:0;text-transform:none;}
+  .sheettitle{font-size:17px;font-weight:600;color:var(--ink);}
+  .sechead{font-size:13px;font-weight:600;color:var(--inkSoft);margin:22px 2px 8px;}
+  .eyebrow{font-size:13px;font-weight:500;color:var(--inkSoft);margin:0 2px 8px;}
+  .eyebrow.ask{color:var(--flag);}
+  .stat .k{font-size:11px;} .dcenter .lab{font-size:11px;}
+  .goal .gd,.person .ps{font-size:12px;}
+  .cancel{font-weight:500;color:var(--accent);}
+  .chip{border-color:transparent;background:var(--card);}
+  .savebtn{font-weight:600;border-radius:14px;}
+  .crown{border:none;}
+  .cardbox,.empty,.field,#entry,#q,.codebox,.ghost{border-color:var(--line);}
+  .big,.fils,.cur,.ramt,.qa,.lrow .am,.goal .gp,.person .pa{letter-spacing:-.01em;}
+
+  .head{padding:14px 18px 6px;}
+  .topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;}
+  .mnav{display:flex;align-items:center;gap:2px;}
+  .mnav .navbtn{width:32px;height:32px;border:none;font-size:22px;color:var(--muted);}
+  .monthlbl{font-size:17px;font-weight:600;color:var(--ink);min-width:0;padding:0 4px;}
+  .people{display:flex;align-items:center;padding:3px;border-radius:20px;background:var(--card);border:1px solid var(--line);}
+  .people .face{width:28px;height:28px;border-radius:14px;border:2px solid var(--card);}
+  .people .face.add{background:var(--paper);border:2px solid var(--card);color:var(--inkSoft);font-size:16px;}
+
+  /* The one loud thing: a card whose colour says how the month is going. */
+  .hero{border-radius:24px;padding:18px 20px 16px;color:#fff;position:relative;overflow:hidden;}
+  .hero.t-none{background:#2C4A7C;} .hero.t-good{background:#0E7A5E;}
+  .hero.t-near{background:#C47A10;} .hero.t-over{background:#C2412D;}
+  .hero::after{content:"";position:absolute;right:-60px;top:-70px;width:200px;height:200px;border-radius:50%;
+    background:rgba(255,255,255,.08);pointer-events:none;}
+  .hlabel{font-size:14px;opacity:.85;}
+  .hamt{display:flex;align-items:baseline;margin-top:6px;font-family:var(--mono);}
+  .hcur{font-size:17px;opacity:.8;margin-right:6px;font-weight:500;}
+  .hbig{font-size:46px;font-weight:600;letter-spacing:-.02em;line-height:1.05;}
+  .hfils{font-size:22px;opacity:.75;font-weight:500;}
+  .htrack{height:8px;border-radius:4px;background:rgba(255,255,255,.25);margin-top:16px;overflow:hidden;}
+  .htrack div{height:100%;border-radius:4px;background:#fff;}
+  .hfoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;font-size:13px;}
+  .hfoot .r{opacity:.8;}
+  .hfoot button{color:#fff;font-size:13px;font-weight:600;padding:5px 10px;border-radius:12px;background:rgba(255,255,255,.18);}
+
+  .cardstrip{margin:12px -18px 0;padding:2px 18px 2px;gap:6px;}
+  .ccard{padding:7px 12px;border-radius:16px;border:none;background:var(--card);gap:7px;}
+  .ccard .cn{font-size:13px;font-weight:500;}
+  .ccard .ch{display:inline;margin:0 0 0 2px;font-size:12px;}
+  .ccard .sw{width:9px;height:9px;border-radius:5px;}
+  .ccard.on{color:#fff;} .ccard.on .ch{color:rgba(255,255,255,.75);}
+  .ccard.plus{color:var(--accent);font-weight:500;background:transparent;border:1px dashed #BFC7D0;}
+
+  .tools{display:flex;justify-content:space-between;margin-top:16px;}
+  .tool{display:flex;flex-direction:column;align-items:center;gap:6px;width:64px;font-size:12px;color:var(--inkSoft);}
+  .tool .ic{width:50px;height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;}
+  .tool svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
+
+  .teaser{display:flex;align-items:center;gap:12px;width:100%;margin-top:16px;padding:12px 14px;border-radius:18px;
+    background:var(--card);text-align:left;}
+  .teaser .tic{width:38px;height:38px;border-radius:12px;background:#FBEFD9;color:#B26A00;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
+  .teaser .tic svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;}
+  .teaser .tm{flex:1;min-width:0;}
+  .teaser .tn{display:flex;justify-content:space-between;font-size:14px;font-weight:500;}
+  .teaser .tn span:last-child{color:var(--muted);font-weight:400;font-size:13px;}
+  .teaser .tb{height:5px;border-radius:3px;background:var(--line);margin-top:7px;overflow:hidden;}
+  .teaser .tb div{height:100%;background:#E09200;border-radius:3px;}
+
+  .catscroll{display:flex;gap:6px;overflow-x:auto;margin:16px -18px 0;padding:0 18px 2px;scrollbar-width:none;}
+  .catscroll::-webkit-scrollbar{display:none;}
+  .catscroll .chip{flex-shrink:0;padding:7px 12px;font-size:13px;font-weight:500;border:none;}
+  .catscroll .chip .amt{font-family:var(--mono);opacity:.75;color:inherit;}
+
+  .list{padding:8px 18px 130px;}
+  .dayhead{font-size:13px;font-weight:600;color:var(--inkSoft);padding:6px 4px 8px;}
+  .dayhead span:last-child{font-family:var(--mono);color:var(--muted);font-weight:500;}
+  .cardbox{border:none;border-radius:18px;}
+  .row{padding:11px 14px;gap:12px;}
+  .rowsep{border-top:none;position:relative;}
+  .rowsep::before{content:"";position:absolute;left:64px;right:0;top:0;border-top:1px solid #EEF1F4;}
+  .ricon{width:38px;height:38px;border-radius:12px;display:flex;align-items:center;justify-content:center;
+    font-size:15px;font-weight:700;flex-shrink:0;}
+  .rname{font-weight:500;}
+  .rcat{font-size:12px;}
+  .ramt{font-size:16px;font-weight:600;}
+  .empty{border:none;border-radius:18px;}
+
+  .footer{padding:26px 18px calc(16px + env(safe-area-inset-bottom));}
+  .addbtn{border-radius:18px;background:var(--ink);font-weight:600;font-size:16px;padding:16px;
+    box-shadow:0 8px 22px rgba(22,32,42,.22);}
+  .addbtn b{font-size:20px;font-weight:500;margin-right:6px;}
+  .scrim{background:rgba(22,32,42,.4);}
+  .sheet{background:var(--paper);}
   @media (prefers-reduced-motion: reduce){*{transition:none !important;}}
 </style>
 </head>
@@ -596,69 +688,75 @@
     var parts = total.toFixed(2).split(".");
     var h = "";
 
-    h += '<div class="head">';
-    h +=   '<div class="navrow">';
-    h +=     '<button class="navbtn" data-nav="-1" aria-label="Previous month">&lsaquo;</button>';
-    h +=     '<div class="monthlbl">'+MONTHS[state.m]+' '+state.y+'</div>';
-    h +=     '<button class="navbtn" data-nav="1" aria-label="Next month">&rsaquo;</button>';
-    h +=   '</div>';
-    h +=   sharebarHTML(key);
-    // Which card you're looking at (and logging to).
-    h +=   '<div class="cardstrip">';
-    h +=     '<button class="ccard'+(state.card?'':' on')+'" data-card=""><span class="sw" style="background:linear-gradient(135deg,#1F6F5C,#3A6FD8,#B43B2E)"></span>'+
-             '<span><span class="cn">All cards</span><span class="ch">'+db.cards.length+' card'+(db.cards.length===1?'':'s')+'</span></span></button>';
-    db.cards.forEach(function(c){
-      h += '<button class="ccard'+(state.card===c.id?' on':'')+'" data-card="'+c.id+'">'+
-           '<span class="sw" style="background:'+c.color+'"></span>'+
-           '<span><span class="cn">'+esc(c.name)+'</span><span class="ch">'+esc(c.holder||'')+
-           (cardSums[c.id] ? ' &middot; '+cardSums[c.id].toFixed(0) : '')+'</span></span></button>';
-    });
-    h +=     '<button class="ccard plus" id="ocards">+ Card</button>';
-    h +=   '</div>';
-    h +=   '<div class="totalrow"><span class="cur">AED</span><span class="big">'+parts[0]+'</span><span class="fils">.'+parts[1]+'</span></div>';
-    h +=   '<div class="count">'+items.length+' '+(items.length===1?"ENTRY":"ENTRIES")+
-           (state.card ? ' ON '+esc(cardOf(state.card).name.toUpperCase()) : '')+'</div>';
-
-    // One bar doing two jobs: the category split, drawn inside the month's budget.
-    // The budget is for all cards together, so it only shows when you're looking at all of them.
     var bud = state.card ? null : budgetFor(key);
     var over = bud ? total > bud : false;
-    if(byCat.length){
-      var scale = bud ? Math.min(total / bud, 1) : 1;
-      h += '<div class="track'+(over?' over':'')+'"><div class="fill" style="width:'+(scale*100)+'%">';
-      byCat.forEach(function(c){
-        var dim = state.filter && state.filter !== c.id ? ";opacity:.25" : "";
-        h += '<button class="seg" data-cat="'+c.id+'" aria-label="'+esc(c.label)+'" style="width:'+((c.total/total)*100)+'%;background:'+c.color+dim+'"></button>';
-      });
-      h += '</div></div>';
-    }
+    var tone = !bud ? "none" : (over ? "over" : (total / bud >= 0.8 ? "near" : "good"));
+    var mo = money(total);
+
+    h += '<div class="head">';
+    h +=   '<div class="topbar"><div class="mnav">'+
+           '<button class="navbtn" data-nav="-1" aria-label="Previous month">&lsaquo;</button>'+
+           '<span class="monthlbl">'+MONTHS[state.m]+' '+state.y+'</span>'+
+           '<button class="navbtn" data-nav="1" aria-label="Next month">&rsaquo;</button></div>'+
+           peopleHTML()+'</div>';
+
+    h +=   '<div class="hero t-'+tone+'">';
+    h +=     '<div class="hlabel">'+(state.card ? 'On '+esc(cardOf(state.card).name) : 'Spent in '+MONTHS[state.m])+'</div>';
+    h +=     '<div class="hamt"><span class="hcur">AED</span><span class="hbig">'+mo.whole+'</span><span class="hfils">.'+mo.fils+'</span></div>';
+    if(bud) h += '<div class="htrack"><div style="width:'+Math.min(100, total / bud * 100).toFixed(1)+'%"></div></div>';
+    h +=     '<div class="hfoot">';
     if(bud){
-      h += '<div class="bline">';
-      if(over){
-        h += '<span class="over">AED '+(total-bud).toFixed(2)+' over</span>';
-        h += '<span>budget '+bud.toFixed(2)+'</span>';
-      } else {
-        h += '<span class="left">AED '+(bud-total).toFixed(2)+' left</span>';
-        h += '<span>of '+bud.toFixed(2)+'</span>';
-      }
-      h += '</div>';
+      h += '<span>'+(over ? aed(total - bud)+' over budget' : aed(bud - total)+' left of '+Math.round(bud).toLocaleString("en-US"))+'</span>';
+      h += '<span class="r">'+items.length+' expense'+(items.length===1?'':'s')+'</span>';
+    } else {
+      h += '<span class="r">'+items.length+' expense'+(items.length===1?'':'s')+'</span>';
+      if(!state.card) h += '<button id="hsetb">Set a budget</button>';
     }
+    h +=     '</div></div>';
+
+    // Cards: only worth a row once there's more than one.
+    h +=   '<div class="cardstrip">';
+    if(db.cards.length > 1){
+      h += '<button class="ccard'+(state.card?'':' on')+'" data-card=""'+(state.card?'':' style="background:var(--ink)"')+'><span class="cn">All</span></button>';
+      db.cards.forEach(function(c){
+        var on = state.card === c.id;
+        h += '<button class="ccard'+(on?' on':'')+'" data-card="'+c.id+'"'+(on?' style="background:'+c.color+'"':'')+'>'+
+             (on ? '' : '<span class="sw" style="background:'+c.color+'"></span>')+
+             '<span class="cn">'+esc(c.name)+'</span>'+(c.holder ? '<span class="ch">'+esc(c.holder)+'</span>' : '')+'</button>';
+      });
+    }
+    h +=     '<button class="ccard plus" id="ocards">'+(db.cards.length > 1 ? '+' : '+ Add a card')+'</button>';
+    h +=   '</div>';
+
+    // Shortcuts.
+    var TOOLS = [["oinsights","Insights","insights","#3A6FD8"],["obudget","Budget","budget","#0E7A5E"],
+                 ["osave","Save for","save","#D08700"],["osearch","Search","search","#7B4FC4"],["editcats","Categories","cats","#C2412D"]];
+    h +=   '<div class="tools">';
+    TOOLS.forEach(function(t){
+      h += '<button class="tool" id="'+t[0]+'"><span class="ic" style="background:'+tint(t[3], .13)+';color:'+t[3]+'">'+ICONS[t[2]]+'</span>'+t[1]+'</button>';
+    });
+    h +=   '</div>';
+
+    // Nearest goal, at a glance.
+    var SP = (db.goals && db.goals.length) ? savingsPlan() : null;
+    var tg = SP ? (SP.goals.filter(function(r){ return r.status !== "ready"; })[0] || SP.goals[0]) : null;
+    if(tg){
+      var tsub = tg.status === "ready" ? "Ready" : tg.status === "ontrack" ? "Ready "+mlabel(tg.readyBy) :
+                 tg.status === "late" ? '<span style="color:var(--flag)">Behind</span>' : "";
+      h += '<button class="teaser" id="teaser"><span class="tic">'+ICONS.save+'</span><span class="tm">'+
+           '<span class="tn"><span>'+esc(tg.g.name)+'</span><span>'+tsub+'</span></span>'+
+           '<span class="tb" style="display:block"><div style="width:'+Math.min(100, tg.pct*100).toFixed(1)+'%"></div></span></span></button>';
+    }
+
     if(byCat.length){
-      h += '<div class="chips">';
-      byCat.forEach(function(c){
-        h += '<button class="chip'+(state.filter===c.id?' on':'')+'" data-cat="'+c.id+'">'+
-             '<span class="dot" style="background:'+c.color+'"></span>'+esc(c.label)+
-             '<span class="amt">'+c.total.toFixed(2)+'</span></button>';
+      h += '<div class="catscroll">';
+      byCat.sort(function(a,b){ return b.total - a.total; }).forEach(function(c){
+        var on = state.filter === c.id;
+        h += '<button class="chip" data-cat="'+c.id+'" style="background:'+(on ? c.color : tint(c.color, .14))+';color:'+(on ? '#fff' : c.color)+'">'+
+             esc(c.label)+'<span class="amt">'+Math.round(c.total).toLocaleString("en-US")+'</span></button>';
       });
       h += '</div>';
     }
-    h += '<div class="toolrow">'+
-         '<button id="osearch">Search</button>'+
-         '<button id="oinsights">Insights</button>'+
-         '<button id="obudget">Budget</button>'+
-         '<button id="editcats">Categories</button>'+
-         '<button id="osave">Save for</button>'+
-         '</div>';
     h += '</div>';
 
     if(!storageOk){
@@ -669,19 +767,20 @@
     if(!dates.length){
       h += '<div class="empty"><div class="t">Nothing logged for '+MONTHS[state.m]+
            (state.card ? ' on '+esc(cardOf(state.card).name) : '')+' yet.</div>'+
-           '<div class="s">Tap Add expense to start this month.</div></div>';
+           '</div>';
     } else {
       dates.forEach(function(d){
         var g = groups[d], p = d.split("-");
         var dt = new Date(+p[0], +p[1]-1, +p[2]);
-        var lbl = (WEEK[dt.getDay()]+" "+(+p[2])+" "+MONTHS[+p[1]-1].slice(0,3)).toUpperCase();
+        var tk = iso(today), yd = iso(new Date(today.getFullYear(), today.getMonth(), today.getDate()-1));
+        var lbl = d === tk ? "Today" : d === yd ? "Yesterday" : WEEK[dt.getDay()]+" "+(+p[2])+" "+MONTHS[+p[1]-1].slice(0,3);
         var dayTotal = g.reduce(function(s,e){ return s+e.amount; },0);
         h += '<div class="daygrp"><div class="dayhead"><span>'+lbl+'</span><span>'+dayTotal.toFixed(2)+'</span></div><div class="cardbox">';
         g.forEach(function(e,i){
           var c = catOf(e.category);
           h += '<div class="'+(i?'rowsep':'')+'">';
           h +=   '<button class="row" data-row="'+e.id+'">'+
-                 '<span class="dot" style="background:'+c.color+'"></span>'+
+                 '<span class="ricon" style="background:'+tint(c.color,.14)+';color:'+c.color+'">'+esc(c.label.charAt(0).toUpperCase())+'</span>'+
                  '<span class="rname">'+esc(e.name)+'<span class="rcat">'+esc(c.label)+
                  (db.cards.length > 1 && !state.card ? ' &middot; '+esc(cardOf(e.card).name) : '')+'</span></span>'+
                  '<span class="ramt">'+e.amount.toFixed(2)+
@@ -696,7 +795,7 @@
     }
     h += '</div>';
 
-    h += '<div class="footer"><button class="addbtn" id="add">Add expense</button></div>';
+    h += '<div class="footer"><button class="addbtn" id="add"><b>+</b>Add expense</button></div>';
 
     if(state.sheet) h += sheetHTML();
     if(state.catSheet) h += catSheetHTML();
@@ -711,6 +810,9 @@
     wire();
   }
 
+  function pickStyle(c, on){
+    return on ? "background:"+c.color+";color:#fff;border-color:"+c.color : "background:"+tint(c.color,.12)+";color:"+c.color;
+  }
   function curSelectHTML(cur){
     var h = '<select id="curpick" class="cursel" aria-label="Currency">';
     CURRENCIES.forEach(function(c){
@@ -732,22 +834,21 @@
     var a = (p.amount > 0 ? p.amount : 0).toFixed(2).split(".");
     var cur = p.cur || state.cur;
 
-    var eyebrow = "CATEGORY";
-    if(unsure) eyebrow = "NOT SURE WHAT THIS IS &mdash; PICK ONE";
-    else if(state.auto && cat) eyebrow = "CATEGORY &middot; AUTO-PICKED";
+    var eyebrow = "Category";
+    if(unsure) eyebrow = "Pick a category";
+    else if(state.auto && cat) eyebrow = "Category";
 
     var h = '<div class="scrim" id="scrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">NEW EXPENSE</span><button class="cancel" id="cancel">Cancel</button></div>';
+    h += '<div class="sheethead"><span class="sheettitle">New expense</span><button class="cancel" id="cancel">Cancel</button></div>';
     h += '<div class="readout">'+curSelectHTML(cur)+
          '<span class="big'+(p.amount>0?'':' muted-num')+'">'+a[0]+'</span><span class="fils">.'+a[1]+'</span></div>';
     h += '<div class="conv" id="conv">'+convText(p.amount, cur)+'</div>';
     h += '<input id="entry" placeholder="Car wash 45" value="'+esc(state.text)+'" autocomplete="off" autocapitalize="sentences">';
-    h += '<div class="hint">Type it however you like &mdash; &ldquo;McD 17&rdquo;, &ldquo;gift for Arnav 36.95&rdquo;, &ldquo;taxi 12 USD&rdquo;. The number is the amount; tap the currency to change it.</div>';
+    h += '<div style="height:16px"></div>';
     h += '<div class="eyebrow'+(unsure?' ask':'')+'">'+eyebrow+'</div>';
     h += '<div class="chips" style="margin-top:0;margin-bottom:16px">';
     db.cats.forEach(function(c){
-      h += '<button class="chip'+(cat===c.id?' on':(unsure?' ask':''))+'" data-pick="'+c.id+'" style="padding:7px 11px;font-size:13px">'+
-           '<span class="dot" style="background:'+c.color+'"></span>'+esc(c.label)+'</button>';
+      h += '<button class="chip'+(unsure?' ask':'')+'" data-pick="'+c.id+'" style="padding:8px 12px;font-size:13px;font-weight:500;'+pickStyle(c, cat===c.id)+'">'+esc(c.label)+'</button>';
     });
     h += '<button class="chip" data-addcat="1" style="padding:7px 11px;font-size:13px">+ New category</button>';
     h += '</div>';
@@ -755,7 +856,7 @@
       h += '<div class="newrow"><input id="newname" placeholder="Name it, e.g. Clothes or Pharmacy" value="'+esc(state.newName)+'" autocapitalize="words">'+
            '<button id="createcat">Add</button></div>';
     }
-    h += '<div class="eyebrow">PAID WITH</div>';
+    h += '<div class="eyebrow">Paid with</div>';
     h += '<div class="cardstrip" style="margin-top:0;margin-bottom:14px">';
     db.cards.forEach(function(c){
       h += '<button class="ccard'+(state.entryCard===c.id?' on':'')+'" data-ecard="'+c.id+'">'+
@@ -841,11 +942,11 @@
     var ms = monthsBack(6, state.y, state.m);
 
     var h = '<div class="scrim" id="inscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">'+MONTHS[state.m].toUpperCase()+' '+state.y+'</span>'+
+    h += '<div class="sheethead"><span class="sheettitle">'+MONTHS[state.m]+' '+state.y+'</span>'+
          '<button class="cancel" id="inclose">Done</button></div>';
 
     if(!total){
-      h += '<div class="hint" style="margin-top:0">Nothing logged this month yet, so there is nothing to chart.</div>';
+      h += '<div class="hint" style="margin-top:0">Nothing logged this month yet.</div>';
       h += '</div></div>';
       return h;
     }
@@ -939,11 +1040,11 @@
     var sum = hits.reduce(function(s,e){ return s+e.amount; }, 0);
 
     var h = '<div class="scrim" id="qscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">SEARCH</span>'+
+    h += '<div class="sheethead"><span class="sheettitle">Search</span>'+
          '<button class="cancel" id="qclose">Done</button></div>';
     h += '<input id="q" placeholder="Carrefour, gift, groceries…" value="'+esc(state.q)+'" '+
          'autocomplete="off" autocapitalize="none" spellcheck="false">';
-    h += '<div class="hint">Looks across every month — by what you called it, its category, the card, or the amount.</div>';
+    h += '<div style="height:12px"></div>';
 
     if(q && !hits.length){
       h += '<div class="hint" style="margin-top:0">Nothing matches &ldquo;'+esc(state.q)+'&rdquo;.</div>';
@@ -972,18 +1073,16 @@
     var ok = amt > 0 || inc > 0;
 
     var h = '<div class="scrim" id="bscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">INCOME &amp; BUDGET</span>'+
+    h += '<div class="sheethead"><span class="sheettitle">Income &amp; budget</span>'+
          '<button class="cancel" id="bclose">Cancel</button></div>';
-    h += '<div class="eyebrow">MONTHLY INCOME</div>';
+    h += '<div class="eyebrow">Monthly income</div>';
     h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
          '<input id="binc" inputmode="decimal" placeholder="'+(db.income ? db.income.toFixed(0) : '2000')+'" value="'+esc(state.bInc)+'"></div>';
-    h += '<div class="hint" style="margin-top:0">What comes in each month &mdash; salary, allowance, anything regular.</div>';
-    h += '<div class="eyebrow">SPENDING BUDGET</div>';
+    h += '<div class="eyebrow">Spending budget</div>';
     h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
          '<input id="bamt" inputmode="decimal" placeholder="'+(cur ? cur.toFixed(0) : '1500')+'" value="'+esc(state.bAmt)+'"></div>';
-    h += '<div class="hint" style="margin-top:0">What you allow yourself to spend.</div>';
     h += '<div class="crown" id="bplan" style="margin:0 0 14px">'+planText(inc, amt)+'</div>';
-    h += '<div class="eyebrow">APPLY THE BUDGET TO</div>';
+    h += '<div class="eyebrow">Budget applies to</div>';
     h += '<div class="chips" style="margin-top:0;margin-bottom:16px">'+
          '<button class="chip'+(state.bScope==="all"?' on':'')+'" data-scope="all" style="padding:7px 11px;font-size:13px">Every month</button>'+
          '<button class="chip'+(state.bScope==="one"?' on':'')+'" data-scope="one" style="padding:7px 11px;font-size:13px">Only '+MONTHS[state.m]+'</button>'+
@@ -995,13 +1094,12 @@
            ' &mdash; '+(spent>cur ? (spent-cur).toFixed(2)+' over.' : (cur-spent).toFixed(2)+' left.')+'</div>';
       h += '<button class="setbudget" id="bclear">Remove the budget</button>';
     } else {
-      h += '<div class="hint" style="margin-top:16px">With a budget, the bar on the main screen fills up as you spend. With income too, Save for can plan what you&rsquo;re saving up for.</div>';
     }
     h += '</div></div>';
     return h;
   }
   function planText(inc, amt){
-    if(!(inc > 0) || !(amt > 0)) return 'Add both and you&rsquo;ll see how much you save each month.';
+    if(!(inc > 0) || !(amt > 0)) return 'Add both to see what you save each month.';
     var sv = inc - amt;
     if(sv < 0) return '<span style="color:var(--flag)">That budget is AED '+(-sv).toFixed(0)+' more than you earn.</span>';
     if(sv === 0) return 'You&rsquo;d spend everything you earn &mdash; nothing left to save.';
@@ -1060,19 +1158,17 @@
   function goalsHTML(){
     var P = savingsPlan();
     var h = '<div class="scrim" id="gscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">SAVE FOR</span><button class="cancel" id="gclose">Done</button></div>';
+    h += '<div class="sheethead"><span class="sheettitle">Save for</span><button class="cancel" id="gclose">Done</button></div>';
 
     if(!P){
-      h += '<div class="crown" style="margin-top:0">To plan your saving I need two numbers: your monthly <b>income</b> and your <b>spending budget</b>. '+
-           'The difference is what you save each month.</div>';
+      h += '<div class="crown" style="margin-top:0">Add your <b>income</b> and <b>budget</b> first &mdash; the difference is what you save.</div>';
       h += '<button class="savebtn" id="gtobudget">Set income &amp; budget</button>';
     } else {
       // Summary
       h += '<div class="crown" style="margin-top:0">';
-      if(P.S > 0) h += 'You save <b>'+aed(P.S)+'</b> a month <span style="color:var(--muted)">('+aed(P.inc)+' income &minus; '+aed(P.bud)+' budget)</span>';
+      if(P.S > 0) h += 'Saving <b>'+aed(P.S)+'</b> a month';
       else h += '<span style="color:var(--flag)">Your budget leaves nothing to save each month.</span>';
       h += '<br>Saved so far: <b>'+aed(P.saved)+'</b>';
-      if(P.thisMonth > 0) h += ' &middot; about '+aed(P.thisMonth)+' more by the end of '+MONTHS[today.getMonth()]+(P.over ? '' : ' if you stay on budget');
       h += '</div>';
 
       // How this month and last month moved things.
@@ -1080,14 +1176,11 @@
       if(P.over > 0){
         h += '<div class="gnote" style="color:var(--flag)">You&rsquo;re '+aed(P.over)+' over budget this month'+
              (next ? ', so '+esc(next.g.name)+' needs about '+aed(P.over / next.mL)+' extra a month to stay on '+mlabel(next.g.by)+'.' : '.')+'</div>';
-      } else if(next){
-        h += '<div class="gnote">Every AED 100 you go over budget adds about '+aed(100 / next.mL)+
-             ' a month to stay on track for '+esc(next.g.name)+'; every AED 100 under takes the same off.</div>';
       }
       var last = P.history[P.history.length - 1];
       if(last && Math.abs(last.vsPlan) >= 1){
         h += '<div class="gnote">In '+MONTHS[+last.k.split("-")[1]-1]+' you saved '+aed(Math.abs(last.vsPlan))+
-             (last.vsPlan > 0 ? ' more than planned &mdash; that&rsquo;s already counted.' : ' less than planned &mdash; that&rsquo;s already counted.')+'</div>';
+             (last.vsPlan > 0 ? ' more than planned.' : ' less than planned.')+'</div>';
       }
 
       // Goals
@@ -1095,27 +1188,25 @@
       P.goals.forEach(function(r){
         var g = r.g, st = "", cls = "", x = "";
         if(r.status === "ready"){
-          if(r.enough){ st = "You&rsquo;ve saved enough &mdash; it&rsquo;s yours whenever you want it."; cls = " good"; }
-          else { st = "Covered by the end of "+MONTHS[today.getMonth()]+" if you stay on budget."; cls = " good"; }
+          if(r.enough){ st = "Saved &mdash; it&rsquo;s yours"; cls = " good"; }
+          else { st = "Ready end of "+MONTHS[today.getMonth()]; cls = " good"; }
         } else if(r.status === "stuck"){
-          st = aed(r.need)+" to go, but your budget leaves nothing to save. Lower it in Budget."; cls = " bad";
+          st = aed(r.need)+" to go &middot; lower your budget to start saving"; cls = " bad";
         } else if(r.status === "ontrack"){
-          st = plural(r.monthsLeft, "more month")+" of saving &middot; ready by "+mlabel(r.readyBy)+" &mdash; on track for "+mlabel(g.by)+"."; cls = " good";
-          if(r.spare >= 1) x = "You could spend up to "+aed(r.spare)+" more a month and still make it.";
+          st = "On track &middot; ready "+mlabel(r.readyBy)+" ("+plural(r.monthsLeft, "month")+")"; cls = " good";
         } else {
-          st = "At this rate it&rsquo;s "+mlabel(r.readyBy)+", "+plural(r.lateBy, "month")+" after "+mlabel(g.by)+"."; cls = " bad";
-          if(r.extra !== null) x = "Save "+aed(r.extra)+" more a month &mdash; spend no more than "+aed(Math.max(0, P.bud - r.extra))+" &mdash; to make "+mlabel(g.by)+".";
-          else x = "Your date is this month and you&rsquo;re "+aed(r.need)+" short. Pick a later month or save the difference.";
+          st = "Ready "+mlabel(r.readyBy)+" &middot; "+plural(r.lateBy, "month")+" late"; cls = " bad";
+          if(r.extra !== null) x = "Save "+aed(r.extra)+" more a month (spend under "+aed(Math.max(0, P.bud - r.extra))+") to make "+mlabel(g.by)+".";
+          else x = aed(r.need)+" short this month.";
         }
         h += '<div class="goal"><div class="gt"><span class="gn">'+esc(g.name)+'</span><span class="gp">'+aed(g.price)+'</span></div>';
-        h += '<div class="gd">By '+mlabel(g.by)+' &middot; '+aed(r.have)+' set aside</div>';
+        h += '<div class="gd">By '+mlabel(g.by)+'</div>';
         h += '<div class="gbar"><div style="width:'+Math.min(100, r.pct*100).toFixed(1)+'%"></div></div>';
         h += '<div class="gs'+cls+'">'+st+'</div>';
         if(x) h += '<div class="gx">'+x+'</div>';
         h += '<div class="gact"><button data-boughtgoal="'+g.id+'">Bought it</button><button data-killgoal="'+g.id+'">Remove</button></div>';
         h += '</div>';
       });
-      if(P.goals.length > 1) h += '<div class="hint" style="margin-top:10px">Goals are saved for in date order: the earliest one gets your savings first.</div>';
     }
 
     // Add a goal
@@ -1131,7 +1222,7 @@
       h += '<div class="sechead">Already saved before you started</div>';
       h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
            '<input id="gstart" inputmode="decimal" placeholder="0" value="'+(db.savedStart ? db.savedStart : '')+'"></div>';
-      h += '<div class="hint" style="margin-top:0">Money you already had put away when you set your income ('+mlabel(db.incomeSince || P.nk)+'). '+
+      h += '<div class="hint" style="margin-top:0">Counted from '+mlabel(db.incomeSince || P.nk)+'.</div>';
            'After that, every month adds what you earned minus what you actually spent.</div>';
     }
     h += '</div></div>';
@@ -1142,7 +1233,7 @@
     var counts = {};
     db.items.forEach(function(e){ counts[e.category] = (counts[e.category]||0)+1; });
     var h = '<div class="scrim" id="catscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">CATEGORIES</span><button class="cancel" id="catdone">Done</button></div>';
+    h += '<div class="sheethead"><span class="sheettitle">Categories</span><button class="cancel" id="catdone">Done</button></div>';
     db.cats.forEach(function(c){
       var n = counts[c.id] || 0;
       h += '<div class="catrow"><span class="dot" style="background:'+c.color+'"></span>'+
@@ -1153,7 +1244,6 @@
     });
     h += '<div class="newrow" style="margin-top:16px"><input id="newname2" placeholder="Add a category" autocapitalize="words">'+
          '<button id="createcat2">Add</button></div>';
-    h += '<div class="hint" style="margin-bottom:0">Rename anything here and it updates everywhere. Categories already used by an expense show how many; empty ones can be removed.</div>';
     h += '</div></div>';
     return h;
   }
@@ -1163,8 +1253,8 @@
     var counts = {};
     db.items.forEach(function(e){ counts[e.card] = (counts[e.card]||0)+1; });
     var h = '<div class="scrim" id="cardscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">CARDS</span><button class="cancel" id="carddone">Done</button></div>';
-    h += '<div class="eyebrow" style="display:flex;gap:8px"><span style="flex:1.4;padding-left:24px">CARD</span><span style="flex:1">WHOSE</span><span style="width:30px"></span></div>';
+    h += '<div class="sheethead"><span class="sheettitle">Cards</span><button class="cancel" id="carddone">Done</button></div>';
+    h += '<div class="eyebrow" style="display:flex;gap:8px"><span style="flex:1.4;padding-left:24px">Card</span><span style="flex:1">Whose</span><span style="width:30px"></span></div>';
     db.cards.forEach(function(c){
       var n = counts[c.id] || 0;
       h += '<div class="cardrow"><span class="sw" style="background:'+c.color+'"></span>'+
@@ -1183,7 +1273,6 @@
     });
     h += '</div>';
     h += '<button class="savebtn" id="addcard"'+(state.newCardName.trim()?'':' disabled')+'>Add card</button>';
-    h += '<div class="hint" style="margin-top:14px;margin-bottom:0">Pick a card at the top of the main screen to see only what went on it. New expenses go on that card, and you can switch cards when you add one. Cards with expenses show how many; empty ones can be removed.</div>';
     h += '</div></div>';
     return h;
   }
@@ -1494,6 +1583,36 @@
     return ((w[0]||"?").charAt(0) + (w.length > 1 ? w[w.length-1].charAt(0) : "")).toUpperCase();
   }
   // Slim bar under the month: who you're sharing with, and the combined total.
+  function tint(hex, a){
+    var h = String(hex).replace("#",""); if(h.length === 3) h = h.replace(/./g, "$&$&");
+    var n = parseInt(h, 16);
+    return "rgba("+((n>>16)&255)+","+((n>>8)&255)+","+(n&255)+","+a+")";
+  }
+  var ICONS = {
+    insights:'<svg viewBox="0 0 24 24"><path d="M5 20v-8M11 20V5M17 20v-5M3 20h18"/></svg>',
+    budget:'<svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="3"/><path d="M3 10h18M16 14.5h2"/></svg>',
+    save:'<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="4.5"/><circle cx="12" cy="12" r=".8"/></svg>',
+    search:'<svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg>',
+    cats:'<svg viewBox="0 0 24 24"><path d="M3.5 12.5V4.5a1 1 0 0 1 1-1h8l8 8-9 9z"/><circle cx="8" cy="8" r="1.3"/></svg>'
+  };
+  // Compact "who you share with" button for the top bar.
+  function peopleHTML(){
+    var ps = people(), h = '<button class="people" id="ofamily" aria-label="Shared">';
+    if(ps.length < 2){
+      h += '<span class="face" style="background:'+CARD_COLORS[0]+'">'+esc(initials(db.me.name || "Me"))+'</span><span class="face add">+</span>';
+    } else {
+      ps.slice(0,3).forEach(function(p, i){
+        h += '<span class="face" style="background:'+CARD_COLORS[i % CARD_COLORS.length]+'">'+esc(initials(p.n))+'</span>';
+      });
+      if(ps.length > 3) h += '<span class="face add" style="font-size:11px">+'+(ps.length-3)+'</span>';
+    }
+    return h + '</button>';
+  }
+  function money(x){
+    var p = Math.abs(x).toFixed(2).split(".");
+    return {whole:(x < 0 ? "-" : "")+(+p[0]).toLocaleString("en-US"), fils:p[1]};
+  }
+
   function sharebarHTML(key){
     var ps = people(), h = '<button class="sharebar" id="ofamily"><span class="faces">';
     if(ps.length < 2){
@@ -1527,7 +1646,7 @@
         var pm = personMonth(p, key);
         h += '<div class="sheethead"><button class="back" id="famback">&lsaquo; Shared</button>'+
              '<button class="cancel" id="famclose">Done</button></div>';
-        h += '<div class="sheettitle" style="text-align:center">'+esc(p.n).toUpperCase()+' &middot; '+MONTHS[state.m].toUpperCase()+'</div>';
+        h += '<div class="sheettitle" style="text-align:center">'+esc(p.n)+', '+MONTHS[state.m]+'</div>';
         var a = pm.spent.toFixed(2).split(".");
         h += '<div class="fam-total" style="margin-top:12px"><span class="cur">AED</span><span class="big" style="font-size:40px">'+a[0]+'</span><span class="fils">.'+a[1]+'</span></div>';
         if(!pm.detail){
@@ -1564,11 +1683,11 @@
       state.famPerson = null;
     }
 
-    h += '<div class="sheethead"><span class="sheettitle">SHARED &middot; '+MONTHS[state.m].toUpperCase()+' '+state.y+'</span>'+
+    h += '<div class="sheethead"><span class="sheettitle">Shared</span>'+
          '<button class="cancel" id="famclose">Done</button></div>';
 
     if(ps.length < 2){
-      h += '<div class="hint" style="margin-top:0">Link your partner, family, friends or flatmates to see everyone&rsquo;s spending together &mdash; the total, who&rsquo;s saving the most, and where the money is going.</div>';
+      h += '<div class="hint" style="margin-top:0">See spending together with your partner, family or friends.</div>';
     } else {
       var rows = ps.map(function(p){ return {p:p, m:personMonth(p, key)}; });
       var all = rows.reduce(function(s,r){ return s + r.m.spent; }, 0);
@@ -1625,7 +1744,6 @@
                '<span class="pc">'+Math.round(c.total/ct*100)+'%</span><span class="am">'+c.total.toFixed(2)+'</span></div>';
         });
       }
-      h += '<div class="hint">Tap a person to see their expenses. Use the arrows on the main screen to change month.</div>';
     }
 
     // Linking.
@@ -1642,16 +1760,16 @@
       h += '<div style="display:flex;gap:10px"><button class="ghost" id="syncnow">Sync now</button>'+
            '<button class="ghost" id="syncleave" style="color:var(--flag)">'+(state.confirmLeave ? 'Tap again to leave' : 'Leave group')+'</button></div>';
     } else if(sync.url){
-      h += '<div class="hint" style="margin-top:0">Connected to Supabase. Start a group and invite people, or paste an invite below.</div>';
+      h += '<div class="hint" style="margin-top:0">Connected. Start a group, or paste an invite below.</div>';
       h += '<button class="savebtn" id="famstart"'+(db.me.name && !syncBusy ? '' : ' disabled')+'>'+(db.me.name ? 'Start a group' : 'Add your name first')+'</button>';
       h += '<button class="ghost" id="syncreset" style="margin-top:10px">Disconnect</button>';
     } else if(state.syncSetup){
-      h += '<div class="hint" style="margin-top:0">Only one person sets this up. Everyone else just pastes the invite.</div>';
+      h += '<div class="hint" style="margin-top:0">Only one person sets this up.</div>';
       h += '<input id="sburl" class="field" style="margin-bottom:10px" placeholder="Project URL — https://xxxx.supabase.co" value="'+esc(state.sbUrl)+'" autocapitalize="none" autocomplete="off" spellcheck="false">';
       h += '<input id="sbkey" class="field" style="margin-bottom:10px" placeholder="Publishable key — sb_publishable_…" value="'+esc(state.sbKey)+'" autocapitalize="none" autocomplete="off" spellcheck="false">';
       h += '<button class="savebtn" id="sbconnect"'+(syncBusy ? ' disabled' : '')+'>'+(syncBusy ? 'Connecting…' : 'Connect')+'</button>';
     } else {
-      h += '<div class="hint" style="margin-top:0">Everyone&rsquo;s spending updates by itself on every phone. Needs a free Supabase project, set up once.</div>';
+      h += '<div class="hint" style="margin-top:0">Updates everyone automatically. Needs a free Supabase project.</div>';
       h += '<button class="ghost" id="syncsetup">Set up live sync</button>';
     }
 
@@ -1677,9 +1795,8 @@
       });
     }
     h += '<div class="hint">'+(sync.code
-      ? 'Your last 3 months of expenses and your monthly totals for the year are shared with everyone in this group, and update when you add or change an expense.'
-      : 'One-off codes are snapshots: nothing is uploaded, and they need a fresh code to see your latest. Each holds your last 3 months of expenses and monthly totals for the year.')+
-      ' Only link people you&rsquo;re happy to see that.</div>';
+      ? 'Shares your last 3 months of expenses with this group.'
+      : 'A code is a one-time snapshot of your last 3 months.')+'</div>';
     h += '</div></div>';
     return h;
   }
@@ -1700,12 +1817,13 @@
     if(cv) cv.innerHTML = convText(p.amount, cur);
     var eb = document.querySelector(".eyebrow");
     if(eb){
-      eb.innerHTML = unsure ? "NOT SURE WHAT THIS IS &mdash; PICK ONE"
-                   : (state.auto && cat ? "CATEGORY &middot; AUTO-PICKED" : "CATEGORY");
+      eb.innerHTML = unsure ? "Pick a category"
+                   : (state.auto && cat ? "Category" : "Category");
       eb.className = "eyebrow" + (unsure ? " ask" : "");
     }
     document.querySelectorAll("[data-pick]").forEach(function(b){
-      b.className = "chip" + (cat === b.dataset.pick ? " on" : (unsure ? " ask" : ""));
+      b.className = "chip" + (unsure && cat !== b.dataset.pick ? " ask" : "");
+      b.setAttribute("style", "padding:8px 12px;font-size:13px;font-weight:500;"+pickStyle(catOf(b.dataset.pick), cat === b.dataset.pick));
     });
     var sb = document.getElementById("savebtn");
     if(sb) sb.disabled = !(p.amount > 0 && p.name.length > 0 && cat);
@@ -1928,6 +2046,12 @@
     }
     if(cc2) cc2.onclick = doCreate2;
     if(nn2) nn2.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); doCreate2(); } };
+
+    // ---- shortcuts on the summary card
+    var hsb = document.getElementById("hsetb");
+    if(hsb) hsb.onclick = function(){ var b = document.getElementById("obudget"); if(b) b.click(); };
+    var tsr = document.getElementById("teaser");
+    if(tsr) tsr.onclick = function(){ var b = document.getElementById("osave"); if(b) b.click(); };
 
     // ---- save for
     var osv = document.getElementById("osave");
