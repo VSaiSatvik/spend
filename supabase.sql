@@ -21,6 +21,8 @@ create table if not exists public.members (
   primary key (family_id, user_id)
 );
 
+alter table public.families add column if not exists name text;
+
 alter table public.families enable row level security;
 alter table public.members  enable row level security;
 
@@ -81,6 +83,27 @@ begin
   return c;
 end $$;
 
+-- Start a named circle; returns its code.
+create or replace function public.create_circle(p_circle text, p_name text, p_snapshot jsonb)
+returns text language plpgsql security definer set search_path = public as $$
+declare
+  c text;
+begin
+  c := public.create_family(p_name, p_snapshot);
+  update public.families set name = nullif(left(trim(coalesce(p_circle, '')), 40), '') where code = c;
+  return c;
+end $$;
+
+-- Rename a circle you're in.
+create or replace function public.rename_circle(p_code text, p_circle text)
+returns void language plpgsql security definer set search_path = public as $$
+begin
+  if auth.uid() is null then raise exception 'Not signed in'; end if;
+  update public.families set name = nullif(left(trim(coalesce(p_circle, '')), 40), '')
+    where code = upper(regexp_replace(p_code, '[^A-Za-z0-9]', '', 'g'))
+      and id in (select public.my_families());
+end $$;
+
 -- Join with a circle code (or rejoin after the phone signed in again). Returns null for an unknown code.
 create or replace function public.join_family(p_code text, p_name text, p_snapshot jsonb)
 returns uuid language plpgsql security definer set search_path = public as $$
@@ -108,6 +131,10 @@ begin
 end $$;
 
 revoke all on function public.create_family(text, jsonb) from public, anon;
+revoke all on function public.create_circle(text, text, jsonb) from public, anon;
+revoke all on function public.rename_circle(text, text) from public, anon;
+grant execute on function public.create_circle(text, text, jsonb) to authenticated;
+grant execute on function public.rename_circle(text, text) to authenticated;
 revoke all on function public.join_family(text, text, jsonb) from public, anon;
 revoke all on function public.my_families() from public, anon;
 grant execute on function public.create_family(text, jsonb) to authenticated;

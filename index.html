@@ -346,6 +346,25 @@
   .codecard .cc{font-family:var(--mono);font-size:34px;font-weight:600;letter-spacing:.06em;margin:6px 0 4px;user-select:all;-webkit-user-select:all;}
   .codecard .cs{font-size:12px;opacity:.75;min-height:16px;}
   .codecard button{margin-top:12px;padding:11px 22px;border-radius:14px;background:#fff;color:#2C4A7C;font-weight:600;font-size:15px;}
+  .circ{background:var(--card);border-radius:18px;margin-bottom:10px;overflow:hidden;}
+  .circhead{display:flex;align-items:center;gap:12px;width:100%;padding:13px 14px;text-align:left;}
+  .circhead .faces{display:flex;flex-shrink:0;}
+  .circhead .face{width:30px;height:30px;border-radius:15px;border:2px solid var(--card);margin-left:-9px;display:flex;
+    align-items:center;justify-content:center;font-size:12px;font-weight:600;color:#fff;}
+  .circhead .face:first-child{margin-left:0;}
+  .circhead .ct{flex:1;min-width:0;}
+  .circhead .cn{display:block;font-size:16px;font-weight:600;}
+  .circhead .cm{display:block;font-size:12px;color:var(--muted);margin-top:2px;}
+  .circhead .chev{font-size:22px;color:var(--muted);transition:transform .15s;}
+  .circ.open .chev{transform:rotate(90deg);}
+  .circbody{padding:0 14px 12px;border-top:1px solid #EEF1F4;}
+  .circbody .person{border-bottom-color:#EEF1F4;}
+  .coderow{display:flex;align-items:center;justify-content:space-between;margin:12px 0 4px;padding:10px 12px;border-radius:12px;
+    background:#EAF0FA;color:#2C4A7C;font-size:14px;}
+  .coderow b{font-family:var(--mono);letter-spacing:.06em;font-size:16px;}
+  .coderow button{padding:7px 14px;border-radius:10px;background:#2C4A7C;color:#fff;font-weight:600;font-size:13px;}
+  .cs2{font-size:12px;color:var(--muted);text-align:center;margin:2px 0 4px;}
+  .sheethead .back{font-weight:500;color:var(--accent);font-size:15px;}
   .or{text-align:center;font-size:13px;color:var(--muted);margin:16px 0 10px;}
   .joinrow{display:flex;gap:8px;}
   .joinrow .field{margin:0;flex:1;font-family:var(--mono);font-size:18px;letter-spacing:.08em;text-transform:uppercase;}
@@ -696,7 +715,7 @@
     syncSetup: false, sbUrl: "", sbKey: "", confirmLeave: false
   };
 
-  function save(){ if(!write(db)) render(); if(typeof sync === "object" && sync && sync.code) schedulePush(); }
+  function save(){ if(!write(db)) render(); if(typeof sync === "object" && sync && sync.circles && sync.circles.length) schedulePush(); }
 
   function render(){
     var key = mkey(state.y, state.m);
@@ -840,6 +859,7 @@
 
     document.getElementById("app").innerHTML = h;
     wire();
+    syncHistory();
   }
 
   function pickStyle(c, on){
@@ -857,6 +877,30 @@
     var r = fmtRate(cur) + (liveRate(cur) ? "" : " (approx.)");
     return amount > 0 ? "&asymp; AED "+toAED(amount, cur).toFixed(2)+" &middot; "+r : r;
   }
+
+  // A sheet counts as a page in browser history, so Android's back button
+  // (or a back swipe) closes it instead of leaving the app.
+  var navPushed = false, ignorePop = false;
+  function anySheet(){
+    return !!(state.sheet || state.catSheet || state.insights || state.search || state.budgetSheet ||
+              state.cardSheet || state.famSheet || state.goalSheet);
+  }
+  function syncHistory(){
+    if(!window.history || !history.pushState) return;
+    if(anySheet() && !navPushed){ history.pushState({spendSheet: 1}, ""); navPushed = true; }
+    else if(!anySheet() && navPushed){ navPushed = false; ignorePop = true; history.back(); }
+  }
+  window.addEventListener("popstate", function(){
+    if(ignorePop){ ignorePop = false; return; }
+    if(!navPushed) return;
+    navPushed = false;
+    if(state.famSheet && state.famPerson){ state.famPerson = null; }       // one level up
+    else {
+      state.sheet = state.catSheet = state.insights = state.search = state.budgetSheet =
+      state.cardSheet = state.famSheet = state.goalSheet = false; state.famPerson = null;
+    }
+    render();
+  });
 
   function sheetHTML(){
     var p = parseEntry(state.text);
@@ -1452,10 +1496,15 @@
   }
 
   // People shared by code, plus people synced live (live wins if both).
+  function circles(){ return (sync && sync.circles) || []; }
+  function circleOf(code){ return circles().filter(function(c){ return c.code === code; })[0]; }
+  // Everyone you share with, across all your circles (once each).
   function people(){
-    var live = (sync.code && sync.people) || [];
-    var ids = live.map(function(p){ return p.id; });
-    return [myPerson()].concat(live, db.family.filter(function(p){ return ids.indexOf(p.id) === -1; }));
+    var seen = {}, out = [myPerson()];
+    seen[db.me.id] = 1;
+    circles().forEach(function(c){ (c.people || []).forEach(function(p){ if(!seen[p.id]){ seen[p.id] = 1; out.push(p); } }); });
+    db.family.forEach(function(p){ if(!seen[p.id]){ seen[p.id] = 1; out.push(p); } });
+    return out;
   }
 
   // ---- live sync (Supabase) ------------------------------------------------
@@ -1473,6 +1522,8 @@
     sync = {url: SUPA_URL, key: SUPA_KEY};   // a different project before: start fresh here
     try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch(e){}
   }
+  if(sync.code && !sync.circles){ sync.circles = [{code: sync.code, name: ""}]; delete sync.code; delete sync.people; }
+  if(!sync.circles) sync.circles = [];
   function circlesReady(){ return !!(sync.url && sync.key); }
   function fmtCode(c){ c = String(c||"").toUpperCase().replace(/[^A-Z0-9]/g, ""); return c.length > 4 ? c.slice(0,4)+"-"+c.slice(4) : c; }
   function saveSync(){ try { localStorage.setItem(SYNC_KEY, JSON.stringify(sync)); } catch(e){} }
@@ -1545,57 +1596,76 @@
     sync = {url:url, key:key}; saveSync();
     return ensureAuth().catch(function(e){ sync = {}; saveSync(); throw e; });
   }
-  function syncCreate(){
-    return rpc("create_family", {p_name: db.me.name, p_snapshot: snapshot()}).then(function(code){
-      sync.code = code; sync.pushedAt = Date.now(); saveSync();
-      return syncPull();
+  function normCode(c){ return String(c||"").toUpperCase().replace(/[^A-Z0-9]/g, ""); }
+  function syncCreate(name){
+    return rpc("create_circle", {p_circle: name, p_name: db.me.name, p_snapshot: snapshot()}).then(function(code){
+      sync.circles.push({code: normCode(code), name: name}); sync.pushedAt = Date.now(); saveSync();
+      return syncPull().then(function(){ return normCode(code); });
     });
   }
-  function syncJoin(url, key, code){
-    var start = (sync.url === url && sync.key === key) || !url ? Promise.resolve() : syncConnect(url, key);
-    return start.then(function(){
-      return rpc("join_family", {p_code: code, p_name: db.me.name || "Someone", p_snapshot: snapshot()});
-    }).then(function(fid){
+  function syncJoin(code){
+    code = normCode(code);
+    if(circleOf(code)) return Promise.reject(new Error("You're already in that circle."));
+    return rpc("join_family", {p_code: code, p_name: db.me.name || "Someone", p_snapshot: snapshot()}).then(function(fid){
       if(!fid) throw new Error("No circle with that code. Check it and try again.");
-      sync.code = String(code).toUpperCase().replace(/[^A-Z0-9]/g, ""); sync.pushedAt = Date.now(); saveSync();
-      return syncPull();
+      sync.circles.push({code: code, fid: fid, name: ""}); saveSync();
+      return syncPull().then(function(){ return code; });
     });
   }
   function syncPush(){
-    if(!sync.code || !navigator.onLine) return Promise.resolve();
-    return rpc("join_family", {p_code: sync.code, p_name: db.me.name || "Someone", p_snapshot: snapshot()})
-      .then(function(fid){
-        if(!fid){ sync.code = null; sync.people = []; saveSync(); throw new Error("That circle no longer exists."); }
-        sync.pushedAt = Date.now(); sync.err = ""; saveSync();
-      });
+    if(!circles().length || !navigator.onLine) return Promise.resolve();
+    var snap = snapshot(), gone = [];
+    return Promise.all(circles().map(function(c){
+      return rpc("join_family", {p_code: c.code, p_name: db.me.name || "Someone", p_snapshot: snap})
+        .then(function(fid){ if(!fid) gone.push(c.code); else c.fid = fid; });
+    })).then(function(){
+      if(gone.length) sync.circles = circles().filter(function(c){ return gone.indexOf(c.code) === -1; });
+      sync.pushedAt = Date.now(); sync.err = ""; saveSync();
+    });
   }
   function syncPull(){
-    if(!sync.code || !navigator.onLine) return Promise.resolve();
+    if(!circles().length || !navigator.onLine) return Promise.resolve();
+    var fams;
     return ensureAuth().then(function(){
-      return sb("/rest/v1/members?select=user_id,name,snapshot,updated_at", "GET", undefined, true);
+      // Before the server update there's no name column: fall back without it.
+      return sb("/rest/v1/families?select=id,code,name", "GET", undefined, true)
+        .catch(function(){ return sb("/rest/v1/families?select=id,code", "GET", undefined, true); });
+    }).then(function(f){
+      fams = f || [];
+      return sb("/rest/v1/members?select=family_id,user_id,name,snapshot,updated_at", "GET", undefined, true);
     }).then(function(rows){
-      sync.people = (rows || []).filter(function(r){
-        return r.user_id !== sync.uid && r.snapshot && r.snapshot.id !== db.me.id && Array.isArray(r.snapshot.it);
-      }).map(function(r){
-        var o = r.snapshot; o.n = r.name; o.at = Date.parse(r.updated_at) || o.at; o.live = true;
-        return o;
-      }).sort(function(a,b){ return b.at - a.at; }).filter(function(o, i, all){
-        for(var j=0;j<i;j++){ if(all[j].id === o.id) return false; }   // newest row per phone
-        return true;
+      circles().forEach(function(c){
+        var fam = fams.filter(function(x){ return normCode(x.code) === c.code; })[0];
+        if(fam){ c.fid = fam.id; if(fam.name) c.name = fam.name; }
+        c.people = (rows || []).filter(function(r){
+          return r.family_id === c.fid && r.user_id !== sync.uid && r.snapshot && r.snapshot.id !== db.me.id && Array.isArray(r.snapshot.it);
+        }).map(function(r){
+          var o = JSON.parse(JSON.stringify(r.snapshot)); o.n = r.name; o.at = Date.parse(r.updated_at) || o.at; o.live = true;
+          return o;
+        }).sort(function(a,b){ return b.at - a.at; }).filter(function(o, i, all){
+          for(var j=0;j<i;j++){ if(all[j].id === o.id) return false; }   // newest row per phone
+          return true;
+        });
       });
       sync.pulledAt = Date.now(); sync.err = ""; saveSync();
     });
   }
-  function syncLeave(){
-    var uid = sync.uid;
-    var done = function(){ sync.code = null; sync.people = []; saveSync(); };
+  function syncLeave(code){
+    var c = circleOf(code), uid = sync.uid;
+    var done = function(){ sync.circles = circles().filter(function(x){ return x.code !== code; }); saveSync(); };
+    if(!c || !c.fid) { done(); return Promise.resolve(); }
     return ensureAuth().then(function(){
-      return sb("/rest/v1/members?user_id=eq."+encodeURIComponent(uid), "DELETE", undefined, true);
+      return sb("/rest/v1/members?family_id=eq."+encodeURIComponent(c.fid)+"&user_id=eq."+encodeURIComponent(uid), "DELETE", undefined, true);
     }).then(done, done);
+  }
+  function syncRename(code, name){
+    var c = circleOf(code); if(!c) return Promise.resolve();
+    c.name = name; saveSync();
+    return rpc("rename_circle", {p_code: code, p_circle: name});
   }
   var syncBusy = false;
   function syncNow(){
-    if(!sync.code || syncBusy) return Promise.resolve();
+    if(!circles().length || syncBusy) return Promise.resolve();
     syncBusy = true;
     return syncPush().then(syncPull).then(function(){
       syncBusy = false; render();
@@ -1605,14 +1675,14 @@
   }
   var pushTimer = null;
   function schedulePush(){
-    if(!sync.code) return;
+    if(!circles().length) return;
     clearTimeout(pushTimer);
     pushTimer = setTimeout(function(){ syncPush().catch(function(e){ sync.err = e.message; saveSync(); }); }, 1500);
   }
 
   var INVITE_TAG = "SPENDFAM";
   function makeInvite(){
-    return INVITE_TAG + "." + b64u(new TextEncoder().encode(JSON.stringify({u:sync.url, k:sync.key, c:sync.code})));
+    return INVITE_TAG + "." + b64u(new TextEncoder().encode(JSON.stringify({u:sync.url, k:sync.key, c:(circles()[0]||{}).code})));
   }
   function readInvite(text){
     var m = String(text).match(/SPENDFAM\.([A-Za-z0-9_-]+)/);
@@ -1722,7 +1792,7 @@
       var all = ps.reduce(function(s,p){ return s + personMonth(p, key).spent; }, 0);
       var names = ps.slice(1).map(function(p){ return p.n; });
       h += '<span class="st"><span class="s1">You &amp; '+esc(names.length > 2 ? names.slice(0,2).join(", ")+" +"+(names.length-2) : names.join(" & "))+'</span>'+
-           '<span class="s2">AED '+all.toFixed(0)+' together'+(sync.code ? ' &middot; live' : '')+'</span></span>';
+           '<span class="s2">AED '+all.toFixed(0)+' together'+(circles().length ? ' &middot; live' : '')+'</span></span>';
     }
     h += '<span class="go">&rsaquo;</span></button>';
     return h;
@@ -1738,7 +1808,7 @@
       var p = ps.filter(function(x){ return x.id === state.famPerson; })[0];
       if(p){
         var pm = personMonth(p, key);
-        h += '<div class="sheethead"><button class="back" id="famback">&lsaquo; Circle</button>'+
+        h += '<div class="sheethead"><button class="back" id="famback">&lsaquo; Circles</button>'+
              '<button class="cancel" id="famclose">Done</button></div>';
         h += '<div class="sheettitle" style="text-align:center">'+esc(p.n)+', '+MONTHS[state.m]+'</div>';
         var a = pm.spent.toFixed(2).split(".");
@@ -1777,89 +1847,53 @@
       state.famPerson = null;
     }
 
-    h += '<div class="sheethead"><span class="sheettitle">Circle</span>'+
-         '<button class="cancel" id="famclose">Done</button></div>';
-    if(circlesReady() && sync.code){
-      h += '<div class="codecard" style="margin-bottom:16px"><div class="cl">Your circle code</div><div class="cc">'+fmtCode(sync.code)+'</div>'+
-           '<div class="cs">'+(sync.err ? '<span style="color:#FFD9D2">'+esc(sync.err)+'</span>' : (syncBusy ? 'Syncing…' : (sync.pulledAt ? 'Synced '+ago(sync.pulledAt) : '')))+'</div>'+
-           '<button id="sharecircle">Share code</button></div>';
+    h += '<div class="sheethead"><button class="back" id="famclose" aria-label="Back">&lsaquo; Back</button>'+
+         '<span class="sheettitle">Circles</span><span style="width:52px"></span></div>';
+
+    if(!db.me.name){
+      h += '<div class="sechead" style="margin-top:0">Your name</div>';
+      h += '<input id="myname" class="field" placeholder="How others see you, e.g. Sai" value="" autocapitalize="words" autocomplete="off">';
     }
-
-    if(ps.length < 2){
-      h += '<div class="hint" style="margin-top:0">See spending together with your partner, family or friends.</div>';
-    } else {
-      var rows = ps.map(function(p){ return {p:p, m:personMonth(p, key)}; });
-      var all = rows.reduce(function(s,r){ return s + r.m.spent; }, 0);
-      var peak = Math.max.apply(null, rows.map(function(r){ return r.m.spent; }).concat([1]));
-      var a2 = all.toFixed(2).split(".");
-      h += '<div class="fam-total"><span class="cur">AED</span><span class="big" style="font-size:44px">'+a2[0]+'</span><span class="fils">.'+a2[1]+'</span></div>';
-      h += '<div class="count" style="margin-top:0">TOGETHER &middot; '+rows.length+' PEOPLE</div>';
-
-      var ranked = rows.filter(function(r){ return r.m.pct !== null; })
-                       .sort(function(a,b){ return b.m.pct - a.m.pct; });
-      if(ranked.length && ranked[0].m.diff > 0){
-        var w = ranked[0];
-        h += '<div class="crown">Saving the most: <b>'+esc(w.p.n)+'</b> &mdash; AED '+w.m.diff.toFixed(0)+
-             (w.m.basis === "budget" ? ' under their budget' : ' less than their usual month')+
-             ' ('+Math.round(w.m.pct*100)+'% saved).</div>';
-      } else if(ranked.length){
-        h += '<div class="crown">Nobody is under budget or below their usual month yet.</div>';
-      }
-
-      h += '<div class="sechead">Who spent what</div>';
-      rows.sort(function(a,b){ return b.m.spent - a.m.spent; }).forEach(function(r, i){
-        var st = "", cls = "";
-        if(r.m.diff !== null){
-          var word = r.m.basis === "budget" ? "budget" : "usual";
-          if(r.m.diff >= 0){ st = r2(r.m.diff).toFixed(0)+(word==="budget" ? " under budget" : " below usual"); cls = " good"; }
-          else { st = r2(-r.m.diff).toFixed(0)+(word==="budget" ? " over budget" : " above usual"); cls = " bad"; }
-        }
-        var share = all ? Math.round(r.m.spent/all*100)+"% of total" : "";
-        var upd = r.p.me ? "you" : "updated "+ago(r.p.at);
-        h += '<button class="person" data-person="'+esc(r.p.id)+'">'+
-             '<span class="top"><span class="pn">'+esc(r.p.n)+'</span><span class="pa">'+r.m.spent.toFixed(2)+'</span></span>'+
-             '<span class="pbar"><div style="width:'+(r.m.spent/peak*100)+'%;background:'+CARD_COLORS[i % CARD_COLORS.length]+'"></div></span>'+
-             '<span class="ps'+cls+'">'+[share, st, upd].filter(Boolean).join(" &middot; ")+'</span></button>';
-      });
-
-      // Where the family's money is going, merged by category name.
-      var cm = {};
-      rows.forEach(function(r){
-        r.m.its.forEach(function(x){
-          var cc = r.p.c[x[3]] || ["Other","#8B9A93"], k = cc[0].toLowerCase();
-          if(!cm[k]) cm[k] = {label:cc[0], color:cc[1], total:0};
-          cm[k].total += x[2];
-        });
-      });
-      var cl = Object.keys(cm).map(function(k){ return cm[k]; }).sort(function(a,b){ return b.total-a.total; });
-      if(cl.length){
-        var ct = cl.reduce(function(s,c){ return s+c.total; },0);
-        h += '<div class="sechead">Where it&rsquo;s going</div>';
-        h += '<div class="bar" style="margin-top:0;margin-bottom:6px">';
-        cl.forEach(function(c){ h += '<span class="seg" style="flex:'+c.total+';background:'+c.color+'"></span>'; });
-        h += '</div>';
-        cl.forEach(function(c){
-          h += '<div class="lrow"><span class="dot" style="background:'+c.color+'"></span><span class="nm">'+esc(c.label)+'</span>'+
-               '<span class="pc">'+Math.round(c.total/ct*100)+'%</span><span class="am">'+c.total.toFixed(2)+'</span></div>';
-        });
-      }
-    }
-
-    // Circle: one code to create, one code to join.
-    h += '<div class="sechead">Your name</div>';
-    h += '<input id="myname" class="field" placeholder="e.g. Sai" value="'+esc(db.me.name)+'" autocapitalize="words" autocomplete="off">';
-
     if(!circlesReady()){
       h += '<div class="crown" style="margin-top:0">Circles aren&rsquo;t switched on in this version yet.</div>';
-    } else if(sync.code){
-      h += '<button class="ghost" id="syncleave" style="color:var(--flag);margin-top:4px">'+(state.confirmLeave ? 'Tap again to leave' : 'Leave circle')+'</button>';
-    } else {
-      h += '<button class="savebtn" id="circlecreate"'+(db.me.name && !syncBusy ? '' : ' disabled')+'>'+(db.me.name ? 'Create a circle' : 'Add your name first')+'</button>';
-      h += '<div class="or">or join one</div>';
-      h += '<div class="joinrow"><input id="joincode" class="field" placeholder="ABCD-EFGH" value="'+esc(state.joinText)+'" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40">'+
-           '<button id="joinbtn"'+(state.joinText.replace(/[^A-Za-z0-9]/g,"").length >= 8 && !syncBusy ? '' : ' disabled')+'>Join</button></div>';
     }
     if(state.famMsg) h += '<div class="note '+(state.famMsgOk ? 'ok' : 'err')+'">'+esc(state.famMsg)+'</div>';
+
+    circles().forEach(function(c, ci){
+      var ps2 = [myPerson()].concat(c.people || []);
+      var tot = ps2.reduce(function(sm, p){ return sm + personMonth(p, key).spent; }, 0);
+      var open = state.openCircle === c.code;
+      h += '<div class="circ'+(open ? ' open' : '')+'">';
+      h += '<button class="circhead" data-ctoggle="'+c.code+'"><span class="faces">';
+      ps2.slice(0,3).forEach(function(p, i){
+        h += '<span class="face" style="background:'+CARD_COLORS[(i + ci) % CARD_COLORS.length]+'">'+esc(initials(p.n))+'</span>';
+      });
+      h += '</span><span class="ct"><span class="cn">'+esc(c.name || 'Circle '+fmtCode(c.code).slice(0,4))+'</span>'+
+           '<span class="cm">'+plural(ps2.length, "person").replace("persons","people")+' &middot; '+aed(tot)+' in '+MONTHS[state.m].slice(0,3)+'</span></span>'+
+           '<span class="chev">&#8250;</span></button>';
+      if(open){
+        h += '<div class="circbody">';
+        h += '<div class="coderow"><span>Code <b>'+fmtCode(c.code)+'</b></span><button data-csh="'+c.code+'">Share</button></div>';
+        h += circleStatsHTML(ps2, key);
+        h += '<div class="sechead">Circle name</div>';
+        h += '<input class="field" data-cname="'+c.code+'" value="'+esc(c.name || '')+'" placeholder="e.g. Family" autocapitalize="words" autocomplete="off" maxlength="40">';
+        h += '<button class="ghost" data-cleave="'+c.code+'" style="color:var(--flag)">'+(state.confirmLeave === c.code ? 'Tap again to leave' : 'Leave circle')+'</button>';
+        h += '</div>';
+      }
+      h += '</div>';
+    });
+    if(circles().length){
+      h += '<div class="cs2">'+(sync.err ? '<span style="color:var(--flag)">'+esc(sync.err)+'</span>' : (syncBusy ? 'Syncing…' : (sync.pulledAt ? 'Synced '+ago(sync.pulledAt) : '')))+'</div>';
+    }
+
+    if(circlesReady()){
+      h += '<div class="sechead">New circle</div>';
+      h += '<div class="joinrow"><input id="newcircle" class="field" style="font-family:var(--sans);letter-spacing:0;text-transform:none;font-size:16px" placeholder="Name it, e.g. Family" value="'+esc(state.newCircle || '')+'" autocapitalize="words" autocomplete="off" maxlength="40">'+
+           '<button id="circlecreate"'+(db.me.name && (state.newCircle||'').trim() && !syncBusy ? '' : ' disabled')+'>Create</button></div>';
+      h += '<div class="sechead">Join with a code</div>';
+      h += '<div class="joinrow"><input id="joincode" class="field" placeholder="ABCD-EFGH" value="'+esc(state.joinText)+'" autocapitalize="characters" autocomplete="off" spellcheck="false" maxlength="40">'+
+           '<button id="joinbtn"'+(db.me.name && state.joinText.replace(/[^A-Za-z0-9]/g,"").length >= 8 && !syncBusy ? '' : ' disabled')+'>Join</button></div>';
+    }
 
     if(db.family.length){
       h += '<div class="sechead">Linked earlier</div>';
@@ -1868,8 +1902,59 @@
              '<button class="kill" data-unlink="'+esc(p.id)+'" aria-label="Unlink">&times;</button></div>';
       });
     }
-    if(circlesReady()) h += '<div class="hint">Everyone in a circle sees each other&rsquo;s last 3 months of spending.</div>';
+    if(db.me.name){
+      h += '<div class="sechead">Your name</div>';
+      h += '<input id="myname" class="field" placeholder="e.g. Sai" value="'+esc(db.me.name)+'" autocapitalize="words" autocomplete="off">';
+    }
+    if(circlesReady()) h += '<div class="hint">People in a circle see each other&rsquo;s last 3 months of spending.</div>';
     h += '</div></div>';
+    return h;
+  }
+
+  // Totals, who's saving most, who spent what, and where it's going, for one circle.
+  function circleStatsHTML(ps, key){
+    var h = '';
+    if(ps.length < 2) return '<div class="hint" style="margin-top:10px">Share the code &mdash; people show up here once they join.</div>';
+    var rows = ps.map(function(p){ return {p:p, m:personMonth(p, key)}; });
+    var all = rows.reduce(function(s,r){ return s + r.m.spent; }, 0);
+    var peak = Math.max.apply(null, rows.map(function(r){ return r.m.spent; }).concat([1]));
+    var ranked = rows.filter(function(r){ return r.m.pct !== null; }).sort(function(a,b){ return b.m.pct - a.m.pct; });
+    if(ranked.length && ranked[0].m.diff > 0){
+      h += '<div class="crown">Saving the most: <b>'+esc(ranked[0].p.n)+'</b> ('+Math.round(ranked[0].m.pct*100)+'% saved)</div>';
+    }
+    h += '<div class="sechead">Who spent what &middot; '+aed(all)+'</div>';
+    rows.sort(function(a,b){ return b.m.spent - a.m.spent; }).forEach(function(r, i){
+      var st = "", cls = "";
+      if(r.m.diff !== null){
+        var word = r.m.basis === "budget" ? "budget" : "usual";
+        if(r.m.diff >= 0){ st = r2(r.m.diff).toFixed(0)+(word==="budget" ? " under budget" : " below usual"); cls = " good"; }
+        else { st = r2(-r.m.diff).toFixed(0)+(word==="budget" ? " over budget" : " above usual"); cls = " bad"; }
+      }
+      h += '<button class="person" data-person="'+esc(r.p.id)+'">'+
+           '<span class="top"><span class="pn">'+esc(r.p.n)+(r.p.me ? ' <span style="color:var(--muted);font-size:12px">you</span>' : '')+'</span><span class="pa">'+r.m.spent.toFixed(2)+'</span></span>'+
+           '<span class="pbar"><div style="width:'+(r.m.spent/peak*100)+'%;background:'+CARD_COLORS[i % CARD_COLORS.length]+'"></div></span>'+
+           (st ? '<span class="ps'+cls+'">'+st+'</span>' : '')+'</button>';
+    });
+    var cm = {};
+    rows.forEach(function(r){
+      r.m.its.forEach(function(x){
+        var cc = r.p.c[x[3]] || ["Other","#8B9A93"], k = cc[0].toLowerCase();
+        if(!cm[k]) cm[k] = {label:cc[0], color:cc[1], total:0};
+        cm[k].total += x[2];
+      });
+    });
+    var cl = Object.keys(cm).map(function(k){ return cm[k]; }).sort(function(a,b){ return b.total-a.total; });
+    if(cl.length){
+      var ct = cl.reduce(function(s,c){ return s+c.total; },0);
+      h += '<div class="sechead">Where it&rsquo;s going</div>';
+      h += '<div class="bar" style="margin-top:0;margin-bottom:6px">';
+      cl.forEach(function(c){ h += '<span class="seg" style="flex:'+c.total+';background:'+c.color+'"></span>'; });
+      h += '</div>';
+      cl.slice(0,5).forEach(function(c){
+        h += '<div class="lrow"><span class="dot" style="background:'+c.color+'"></span><span class="nm">'+esc(c.label)+'</span>'+
+             '<span class="pc">'+Math.round(c.total/ct*100)+'%</span><span class="am">'+c.total.toFixed(2)+'</span></div>';
+      });
+    }
     return h;
   }
 
@@ -2257,6 +2342,7 @@
     var ofm = document.getElementById("ofamily");
     if(ofm) ofm.onclick = function(){
       state.famSheet = true; state.famPerson = null; state.famMsg = ""; state.myCode = ""; state.confirmLeave = false;
+      state.openCircle = null;
       render(); syncNow();
     };
     var sss = document.getElementById("syncsetup");
@@ -2297,12 +2383,6 @@
     };
     var snw = document.getElementById("syncnow");
     if(snw) snw.onclick = function(){ syncBusy = false; sync.err = ""; syncNow(); render(); };
-    var slv = document.getElementById("syncleave");
-    if(slv) slv.onclick = function(){
-      if(!state.confirmLeave){ state.confirmLeave = true; render(); return; }
-      state.confirmLeave = false;
-      syncLeave().then(function(){ state.famMsg = "You left the group."; state.famMsgOk = true; render(); });
-    };
     function closeFam(){ state.famSheet = false; state.famPerson = null; render(); }
     var fcl = document.getElementById("famclose");
     if(fcl) fcl.onclick = closeFam;
@@ -2343,71 +2423,75 @@
       jc.oninput = function(){
         state.joinText = this.value;
         var b = document.getElementById("joinbtn");
-        if(b) b.disabled = this.value.replace(/[^A-Za-z0-9]/g,"").length < 8;
+        if(b) b.disabled = !db.me.name || this.value.replace(/[^A-Za-z0-9]/g,"").length < 8;
       };
       jc.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); var b = document.getElementById("joinbtn"); if(b && !b.disabled) b.click(); } };
     }
+    var ncl = document.getElementById("newcircle");
+    if(ncl){
+      ncl.oninput = function(){
+        state.newCircle = this.value;
+        var b = document.getElementById("circlecreate"); if(b) b.disabled = !(db.me.name && this.value.trim());
+      };
+      ncl.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); var b = document.getElementById("circlecreate"); if(b && !b.disabled) b.click(); } };
+    }
     var ccr = document.getElementById("circlecreate");
     if(ccr) ccr.onclick = function(){
-      if(!db.me.name) return;
+      var nm = (state.newCircle || "").trim();
+      if(!db.me.name || !nm) return;
       syncBusy = true; state.famMsg = ""; render();
-      syncCreate().then(function(){
-        syncBusy = false; state.famMsg = ""; render();
+      syncCreate(nm).then(function(code){
+        syncBusy = false; state.newCircle = ""; state.openCircle = code; render();
       }).catch(function(e){
         syncBusy = false; state.famMsg = netMsg(e); state.famMsgOk = false; render();
       });
     };
-    var shc2 = document.getElementById("sharecircle");
-    if(shc2) shc2.onclick = function(){
-      shareText("Join my circle on Spend: "+fmtCode(sync.code)+"\n"+location.origin+location.pathname,
-                "Code copied.");
-    };
+    document.querySelectorAll("[data-ctoggle]").forEach(function(b){
+      b.onclick = function(){
+        var c = b.getAttribute("data-ctoggle");
+        state.openCircle = state.openCircle === c ? null : c; state.confirmLeave = false; render();
+      };
+    });
+    document.querySelectorAll("[data-csh]").forEach(function(b){
+      b.onclick = function(){
+        var c = circleOf(b.getAttribute("data-csh")); if(!c) return;
+        shareText("Join "+(c.name ? "\u201c"+c.name+"\u201d" : "my circle")+" on Spend with code "+fmtCode(c.code)+"\n"+location.origin+location.pathname, "Code copied.");
+      };
+    });
+    document.querySelectorAll("[data-cname]").forEach(function(inp){
+      inp.onchange = function(){
+        var code = inp.getAttribute("data-cname"), nm = this.value.trim();
+        if(!nm) return;
+        syncRename(code, nm).catch(function(e){ state.famMsg = netMsg(e); state.famMsgOk = false; }).then(function(){ render(); });
+      };
+    });
+    document.querySelectorAll("[data-cleave]").forEach(function(b){
+      b.onclick = function(){
+        var code = b.getAttribute("data-cleave");
+        if(state.confirmLeave !== code){ state.confirmLeave = code; render(); return; }
+        state.confirmLeave = false; state.openCircle = null;
+        syncLeave(code).then(function(){ state.famMsg = "You left the circle."; state.famMsgOk = true; render(); });
+      };
+    });
     function netMsg(e){
       var m = e && e.message || "";
       if(/Failed to fetch|NetworkError|Load failed/i.test(m)) return "You're offline. Try again when you're connected.";
-      if(/create_family|join_family|schema cache|function/i.test(m)) return "Circles aren't set up on the server yet.";
+      if(/create_circle|rename_circle|create_family|join_family|schema cache|function/i.test(m)) return "Circles need a server update — run the latest supabase.sql.";
       return m;
     }
     var jb = document.getElementById("joinbtn");
     if(jb) jb.onclick = function(){
-      var plain = state.joinText.toUpperCase().replace(/[^A-Z0-9]/g, "");
-      if(circlesReady() && !/SPEND/.test(state.joinText) && plain.length >= 8){
-        if(!db.me.name){ state.famMsg = "Add your name first."; state.famMsgOk = false; render(); return; }
-        syncBusy = true; state.famMsg = ""; render();
-        syncJoin(null, null, plain).then(function(){
-          syncBusy = false; state.joinText = "";
-          var n = (sync.people||[]).map(function(p){ return p.n; });
-          state.famMsg = n.length ? "You're in with "+n.join(", ")+"." : "You're in.";
-          state.famMsgOk = true; render();
-        }).catch(function(e){
-          syncBusy = false; state.famMsg = netMsg(e); state.famMsgOk = false; render();
-        });
-        return;
-      }
-      var inv;
-      try { inv = readInvite(state.joinText); }
-      catch(e){ state.famMsg = e.message; state.famMsgOk = false; render(); return; }
-      if(inv){
-        if(!db.me.name){ state.famMsg = "Add your name first so they know who you are."; state.famMsgOk = false; render(); return; }
-        if(sync.code && sync.code !== inv.c){ state.famMsg = "You're already in a group. Leave it first, then paste this invite."; state.famMsgOk = false; render(); return; }
-        syncBusy = true; state.famMsg = "Joining…"; state.famMsgOk = true; render();
-        syncJoin(inv.u, inv.k, inv.c).then(function(){
-          syncBusy = false; state.joinText = "";
-          var n = (sync.people||[]).map(function(p){ return p.n; });
-          state.famMsg = "You're in. "+(n.length ? "Now syncing with "+n.join(", ")+"." : "They'll show up as soon as they sync.");
-          state.famMsgOk = true; render();
-        }).catch(function(e){
-          syncBusy = false; state.famMsg = e.message; state.famMsgOk = false; render();
-        });
-        return;
-      }
-      readCode(state.joinText).then(function(o){
-        var updated = linkPerson(o);
-        state.joinText = "";
-        state.famMsg = updated ? o.n+" is updated." : "Linked with "+o.n+".";
+      var plain = normCode(state.joinText);
+      if(!db.me.name){ state.famMsg = "Add your name first."; state.famMsgOk = false; render(); return; }
+      if(plain.length < 8) return;
+      syncBusy = true; state.famMsg = ""; render();
+      syncJoin(plain).then(function(code){
+        syncBusy = false; state.joinText = ""; state.openCircle = code;
+        var c = circleOf(code), n = ((c && c.people) || []).map(function(p){ return p.n; });
+        state.famMsg = n.length ? "You're in with "+n.join(", ")+"." : "You're in.";
         state.famMsgOk = true; render();
       }).catch(function(e){
-        state.famMsg = e.message; state.famMsgOk = false; render();
+        syncBusy = false; state.famMsg = netMsg(e); state.famMsgOk = false; render();
       });
     };
     document.querySelectorAll("[data-unlink]").forEach(function(b){
@@ -2493,7 +2577,7 @@
 
   // Keep the family up to date: on open, when you come back to the app,
   // when the connection returns, and every 30s while Family is open.
-  if(sync.code){ syncNow(); }
+  if(circles().length){ syncNow(); }
   refreshRates();
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncNow(); });
   window.addEventListener("online", function(){ syncNow(); });
