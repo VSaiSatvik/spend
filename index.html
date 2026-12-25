@@ -2246,7 +2246,7 @@
 /* Keep a copy of the app on the phone for offline use. */
 if("serviceWorker" in navigator){
   window.addEventListener("load", function(){
-    navigator.serviceWorker.register("sw.js").catch(function(){ /* still works online */ });
+    navigator.serviceWorker.register("sw.js", {updateViaCache: "none"}).catch(function(){ /* still works online */ });
   });
 }
 </script>
