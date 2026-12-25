@@ -198,6 +198,11 @@
   .gnote{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.45;}
   .goal .gx{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;}
   .goal .gact{display:flex;gap:14px;margin-top:8px;}
+  .tipsh{font-size:12px;color:var(--muted);margin:6px 0 6px;}
+  .tip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;
+    background:var(--card);margin-bottom:6px;font-size:13px;color:var(--inkSoft);}
+  .tip b{color:var(--ink);font-weight:600;}
+  .tip button{padding:6px 12px;border-radius:10px;background:var(--accent);color:#fff;font-size:12px;font-weight:600;flex-shrink:0;}
   .goal .gact button{font-size:12px;color:var(--muted);text-decoration:underline;}
   .grow{display:flex;gap:10px;margin-bottom:10px;}
   .grow .field{margin-bottom:0;min-width:0;}
@@ -1126,11 +1131,13 @@
   // Savings so far are real: income minus what you actually spent, each month
   // since income was set. This month is assumed to cost at least the budget.
   // Goals are funded in date order from that pot plus the planned monthly saving.
+  // Money saved = income minus what you actually spent, month by month since
+  // income was set, this month included. The budget only plans the months ahead:
+  // each future month saves income minus that month's budget.
   function savingsPlan(){
     var nk = mkey(today.getFullYear(), today.getMonth());
     var inc = db.income, bud = budgetFor(nk);
     if(!(inc > 0) || !(bud > 0)) return null;
-    var S = inc - bud;
     var since = db.incomeSince || nk;
     if(monthsBetween(since, nk) < 0) since = nk;
     var saved = db.savedStart || 0, history = [];
@@ -1140,8 +1147,13 @@
       history.push({k:k, spent:sp, budget:b, saved:inc - sp, vsPlan:b - sp});
     }
     var spentNow = totalFor(nk);
-    var thisMonth = inc - Math.max(spentNow, bud);
+    var leftNow = inc - spentNow;                       // left of this month's income so far
+    var savedNow = saved + leftNow;                     // what you have right now
+    var thisMonth = inc - Math.max(spentNow, bud);      // what this month should end up adding
     var pool = saved + thisMonth;
+    function budAt(i){ return budgetFor(addMonths(nk, i)) || bud; }
+    var F = [0];                                        // F[n] = saved over the next n months
+    for(var i = 1; i <= 240; i++) F.push(F[i-1] + (inc - budAt(i)));
     var goals = (db.goals || []).slice().sort(function(a, b){
       return a.by < b.by ? -1 : a.by > b.by ? 1 : a.added - b.added;
     });
@@ -1149,20 +1161,39 @@
     var rows = goals.map(function(g){
       var before = cum; cum += g.price;
       var r = {g:g, mL:monthsBetween(nk, g.by), need:cum - pool,
-               have:Math.max(0, Math.min(g.price, saved - before)), enough:saved >= cum};
+               have:Math.max(0, Math.min(g.price, savedNow - before)), enough:savedNow >= cum};
       r.pct = g.price > 0 ? r.have / g.price : 1;
-      if(r.need <= 0.005) r.status = "ready";
-      else if(S <= 0) r.status = "stuck";
-      else {
-        r.monthsLeft = Math.ceil(r.need / S - 1e-9);
-        r.readyBy = addMonths(nk, r.monthsLeft);
-        if(r.monthsLeft <= r.mL){ r.status = "ontrack"; r.spare = r.mL > 0 ? S - r.need / r.mL : 0; }
-        else { r.status = "late"; r.lateBy = r.monthsLeft - Math.max(r.mL, 0); r.extra = r.mL > 0 ? r.need / r.mL - S : null; }
+      if(r.need <= 0.005){ r.status = "ready"; return r; }
+      var n = null;
+      for(var j = 1; j <= 240; j++){ if(F[j] >= r.need - 0.005){ n = j; break; } }
+      r.monthsLeft = n;
+      if(n !== null){ r.readyBy = addMonths(nk, n); }
+      if(n !== null && n <= r.mL){ r.status = "ontrack"; return r; }
+      r.status = n === null ? "stuck" : "late";
+      if(n !== null) r.lateBy = n - Math.max(r.mL, 0);
+      // Ways to still make the date.
+      var mL = Math.max(r.mL, 0), short = r.need - F[mL], opts = [];
+      function cut(months){
+        var per = Math.ceil(short / months), ok = true;
+        for(var q = 1; q <= months; q++){ if(budAt(q) - per < 0) ok = false; }
+        return ok ? {months:months, per:per, newBud:budAt(1) - per} : null;
       }
+      if(mL >= 1){ var o1 = cut(mL); if(o1) opts.push(o1); }
+      if(mL > 3){ var o2 = cut(3); if(o2) opts.push(o2); }
+      var room = bud - spentNow;
+      if(room > 0 && short <= room) r.thisMonth = Math.floor(room - short);
+      r.short = short; r.opts = opts;
       return r;
     });
-    return {nk:nk, inc:inc, bud:bud, S:S, saved:saved, spentNow:spentNow, thisMonth:thisMonth,
-            pool:pool, history:history, goals:rows, over:Math.max(0, spentNow - bud)};
+    return {nk:nk, inc:inc, bud:bud, S:inc - bud, saved:saved, savedNow:savedNow, leftNow:leftNow,
+            spentNow:spentNow, thisMonth:thisMonth, pool:pool, history:history, goals:rows,
+            over:Math.max(0, spentNow - bud)};
+  }
+  function monthRange(n){
+    var a = addMonths(mkey(today.getFullYear(), today.getMonth()), 1);
+    var z = addMonths(a, n - 1);
+    if(n === 1) return mlabel(a);
+    return (a.slice(0,4) === z.slice(0,4) ? MONTHS[+a.split("-")[1]-1].slice(0,3) : mlabel(a))+" &ndash; "+mlabel(z);
   }
 
   function goalsHTML(){
@@ -1176,16 +1207,17 @@
     } else {
       // Summary
       h += '<div class="crown" style="margin-top:0">';
-      if(P.S > 0) h += 'Saving <b>'+aed(P.S)+'</b> a month';
-      else h += '<span style="color:var(--flag)">Your budget leaves nothing to save each month.</span>';
-      h += '<br>Saved so far: <b>'+aed(P.saved)+'</b>';
+      h += 'Saved so far: <b>'+aed(P.savedNow)+'</b>';
+      h += '<br><span style="color:var(--muted)">'+aed(P.leftNow)+' left from '+MONTHS[today.getMonth()]+'&rsquo;s income';
+      h += P.S > 0 ? ' &middot; plan: '+aed(P.S)+' a month' : '';
+      h += '</span>';
+      if(P.S <= 0) h += '<br><span style="color:var(--flag)">Your budget uses all your income.</span>';
       h += '</div>';
 
       // How this month and last month moved things.
       var next = P.goals.filter(function(r){ return r.status !== "ready" && r.mL > 0; })[0];
       if(P.over > 0){
-        h += '<div class="gnote" style="color:var(--flag)">You&rsquo;re '+aed(P.over)+' over budget this month'+
-             (next ? ', so '+esc(next.g.name)+' needs about '+aed(P.over / next.mL)+' extra a month to stay on '+mlabel(next.g.by)+'.' : '.')+'</div>';
+        h += '<div class="gnote" style="color:var(--flag)">You&rsquo;re '+aed(P.over)+' over budget this month.</div>';
       }
       var last = P.history[P.history.length - 1];
       if(last && Math.abs(last.vsPlan) >= 1){
@@ -1201,13 +1233,21 @@
           if(r.enough){ st = "Saved &mdash; it&rsquo;s yours"; cls = " good"; }
           else { st = "Ready end of "+MONTHS[today.getMonth()]; cls = " good"; }
         } else if(r.status === "stuck"){
-          st = aed(r.need)+" to go &middot; lower your budget to start saving"; cls = " bad";
+          st = aed(r.need)+" to go &middot; your budget leaves nothing to save"; cls = " bad";
         } else if(r.status === "ontrack"){
           st = "On track &middot; ready "+mlabel(r.readyBy)+" ("+plural(r.monthsLeft, "month")+")"; cls = " good";
         } else {
           st = "Ready "+mlabel(r.readyBy)+" &middot; "+plural(r.lateBy, "month")+" late"; cls = " bad";
-          if(r.extra !== null) x = "Save "+aed(r.extra)+" more a month (spend under "+aed(Math.max(0, P.bud - r.extra))+") to make "+mlabel(g.by)+".";
-          else x = aed(r.need)+" short this month.";
+        }
+        if(r.status === "late" || r.status === "stuck"){
+          var tips = [];
+          if(r.thisMonth !== undefined) tips.push('<div class="tip"><span>Spend at most <b>'+aed(r.thisMonth)+'</b> more this '+MONTHS[today.getMonth()]+'</span></div>');
+          (r.opts || []).forEach(function(o){
+            tips.push('<div class="tip"><span>Budget <b>'+aed(o.newBud)+'</b> for '+monthRange(o.months)+'</span>'+
+                      '<button data-cut="'+o.months+','+o.per+'">Apply</button></div>');
+          });
+          x = tips.length ? '<div class="tipsh">To make '+mlabel(g.by)+':</div>'+tips.join('') :
+              aed(r.short)+' short &mdash; pick a later month.';
         }
         h += '<div class="goal"><div class="gt"><span class="gn">'+esc(g.name)+'</span><span class="gp">'+aed(g.price)+'</span></div>';
         h += '<div class="gd">By '+mlabel(g.by)+'</div>';
@@ -2086,6 +2126,18 @@
       state.gName = ""; state.gPrice = "";
       save(); render();
     };
+    document.querySelectorAll("[data-cut]").forEach(function(b){
+      b.onclick = function(){
+        var v = b.getAttribute("data-cut").split(","), n = +v[0], per = +v[1];
+        var nk = mkey(today.getFullYear(), today.getMonth());
+        for(var i = 1; i <= n; i++){
+          var k = addMonths(nk, i);
+          db.budgets[k] = Math.max(0, Math.round((budgetFor(k) || 0) - per));
+        }
+        state.goalMsg = "Budget lowered for "+monthRange(n).replace("&ndash;", "-")+".";
+        save(); render();
+      };
+    });
     document.querySelectorAll("[data-killgoal]").forEach(function(b){
       b.onclick = function(){
         var id = b.getAttribute("data-killgoal");
