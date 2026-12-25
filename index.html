@@ -198,6 +198,11 @@
   .gnote{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.45;}
   .goal .gx{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;}
   .goal .gact{display:flex;gap:14px;margin-top:8px;}
+  .ledger{background:var(--card);border-radius:16px;padding:4px 14px;}
+  .lg{display:flex;justify-content:space-between;padding:10px 0;font-size:14px;border-top:1px solid #EEF1F4;}
+  .lg:first-child{border-top:none;}
+  .lg .pos{font-family:var(--mono);font-weight:600;color:var(--accent);}
+  .lg .neg{font-family:var(--mono);font-weight:600;color:var(--flag);}
   .tipsh{font-size:12px;color:var(--muted);margin:6px 0 6px;}
   .tip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;
     background:var(--card);margin-bottom:6px;font-size:13px;color:var(--inkSoft);}
@@ -1138,14 +1143,18 @@
     var nk = mkey(today.getFullYear(), today.getMonth());
     var inc = db.income, bud = budgetFor(nk);
     if(!(inc > 0) || !(bud > 0)) return null;
-    var since = db.incomeSince || nk;
-    if(monthsBetween(since, nk) < 0) since = nk;
+    // Every earlier month you logged expenses in adds income minus spending
+    // (a month over your income takes from savings); things bought come out.
+    var months = {};
+    db.items.forEach(function(e){ var m = e.date.slice(0,7); if(monthsBetween(m, nk) > 0) months[m] = 1; });
     var saved = db.savedStart || 0, history = [];
-    for(var k = since; monthsBetween(k, nk) > 0; k = addMonths(k, 1)){
+    Object.keys(months).sort().forEach(function(k){
       var sp = totalFor(k), b = budgetFor(k) || bud;
       saved += inc - sp;
       history.push({k:k, spent:sp, budget:b, saved:inc - sp, vsPlan:b - sp});
-    }
+    });
+    var bought = db.purchases || [];
+    bought.forEach(function(x){ saved -= x.price; });
     var spentNow = totalFor(nk);
     var leftNow = inc - spentNow;                       // left of this month's income so far
     var savedNow = saved + leftNow;                     // what you have right now
@@ -1186,7 +1195,7 @@
       return r;
     });
     return {nk:nk, inc:inc, bud:bud, S:inc - bud, saved:saved, savedNow:savedNow, leftNow:leftNow,
-            spentNow:spentNow, thisMonth:thisMonth, pool:pool, history:history, goals:rows,
+            spentNow:spentNow, thisMonth:thisMonth, pool:pool, history:history, bought:bought, goals:rows,
             over:Math.max(0, spentNow - bud)};
   }
   function monthRange(n){
@@ -1208,9 +1217,7 @@
       // Summary
       h += '<div class="crown" style="margin-top:0">';
       h += 'Saved so far: <b>'+aed(P.savedNow)+'</b>';
-      h += '<br><span style="color:var(--muted)">'+aed(P.leftNow)+' left from '+MONTHS[today.getMonth()]+'&rsquo;s income';
-      h += P.S > 0 ? ' &middot; plan: '+aed(P.S)+' a month' : '';
-      h += '</span>';
+      if(P.S > 0) h += '<br><span style="color:var(--muted)">Plan: '+aed(P.S)+' a month ('+aed(P.inc)+' income &minus; '+aed(P.bud)+' budget)</span>';
       if(P.S <= 0) h += '<br><span style="color:var(--flag)">Your budget uses all your income.</span>';
       h += '</div>';
 
@@ -1269,11 +1276,16 @@
     if(state.goalMsg) h += '<div class="note ok">'+esc(state.goalMsg)+'</div>';
 
     if(P){
-      h += '<div class="sechead">Already saved before you started</div>';
-      h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
-           '<input id="gstart" inputmode="decimal" placeholder="0" value="'+(db.savedStart ? db.savedStart : '')+'"></div>';
-      h += '<div class="hint" style="margin-top:0">Counted from '+mlabel(db.incomeSince || P.nk)+'.</div>';
-           'After that, every month adds what you earned minus what you actually spent.</div>';
+      // Where "saved so far" comes from, newest first.
+      var lines = [{t:MONTHS[today.getMonth()]+' so far', v:P.leftNow}];
+      P.bought.slice().reverse().forEach(function(x){ lines.push({t:'Bought '+esc(x.name), v:-x.price}); });
+      P.history.slice().reverse().forEach(function(m){ lines.push({t:mlabel(m.k), v:m.saved}); });
+      if(db.savedStart) lines.push({t:'Earlier', v:db.savedStart});
+      h += '<div class="sechead">How you got here</div><div class="ledger">';
+      lines.slice(0, 14).forEach(function(l){
+        h += '<div class="lg"><span>'+l.t+'</span><span class="'+(l.v < 0 ? 'neg' : 'pos')+'">'+(l.v < 0 ? '&minus;' : '+')+aed(Math.abs(l.v)).replace("AED ","")+'</span></div>';
+      });
+      h += '</div>';
     }
     h += '</div></div>';
     return h;
@@ -2150,7 +2162,8 @@
         var id = b.getAttribute("data-boughtgoal"), g = (db.goals || []).filter(function(x){ return x.id === id; })[0];
         if(!g) return;
         // Paid for out of savings, not this month's budget.
-        db.savedStart = Math.round(((db.savedStart || 0) - g.price) * 100) / 100;
+        if(!db.purchases) db.purchases = [];
+        db.purchases.push({name:g.name, price:g.price, k:mkey(today.getFullYear(), today.getMonth())});
         db.goals = db.goals.filter(function(x){ return x.id !== id; });
         state.goalMsg = "Enjoy your "+g.name+"! Its price came out of your savings."; save(); render();
       };

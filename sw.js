@@ -1,5 +1,5 @@
 /* Keeps a copy of the app on the phone so it opens without a connection. */
-var CACHE = "spend-v9";
+var CACHE = "spend-v10";
 var ASSETS = ["./", "./index.html", "./apple-touch-icon.png"];
 
 self.addEventListener("install", function(e){
