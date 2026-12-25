@@ -1,4 +1,4 @@
--- Spend: live family sync.
+-- Spend: circles (shared spending).
 -- Run this once in your Supabase project: SQL Editor -> New query -> paste -> Run.
 -- Also turn on Authentication -> Sign In / Providers -> "Allow anonymous sign-ins".
 --
@@ -47,16 +47,28 @@ drop policy if exists "my families" on public.families;
 create policy "my families" on public.families
   for select to authenticated using (id in (select public.my_families()));
 
--- Start a family; returns its invite code.
+-- Wrong-code attempts, so circle codes can't be guessed by trying lots of them.
+create table if not exists public.join_attempts (
+  user_id uuid not null,
+  at      timestamptz not null default now()
+);
+alter table public.join_attempts enable row level security;   -- no policies: only the functions below touch it
+
+-- Start a circle; returns its 8-character code (no I, L, O, 0 or 1, so it's easy to read out).
 create or replace function public.create_family(p_name text, p_snapshot jsonb)
 returns text language plpgsql security definer set search_path = public as $$
 declare
   fid uuid;
   c   text;
+  b   bytea;
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
   loop
-    c := upper(substr(md5(random()::text || clock_timestamp()::text || auth.uid()::text), 1, 10));
+    c := '';
+    b := decode(replace(gen_random_uuid()::text, '-', ''), 'hex');
+    for i in 0..7 loop
+      c := c || substr('ABCDEFGHJKMNPQRSTUVWXYZ23456789', 1 + get_byte(b, i) % 31, 1);
+    end loop;
     begin
       insert into public.families(code) values (c) returning id into fid;
       exit;
@@ -69,7 +81,7 @@ begin
   return c;
 end $$;
 
--- Join with an invite code (or rejoin after the phone signed in again).
+-- Join with a circle code (or rejoin after the phone signed in again). Returns null for an unknown code.
 create or replace function public.join_family(p_code text, p_name text, p_snapshot jsonb)
 returns uuid language plpgsql security definer set search_path = public as $$
 declare
@@ -77,7 +89,13 @@ declare
 begin
   if auth.uid() is null then raise exception 'Not signed in'; end if;
   select id into fid from public.families where code = upper(regexp_replace(p_code, '[^A-Za-z0-9]', '', 'g'));
-  if fid is null then raise exception 'Family code not found'; end if;
+  if fid is null then
+    if (select count(*) from public.join_attempts where user_id = auth.uid() and at > now() - interval '1 hour') >= 15 then
+      raise exception 'Too many wrong codes. Try again in an hour.';
+    end if;
+    insert into public.join_attempts(user_id) values (auth.uid());
+    return null;
+  end if;
   insert into public.members(family_id, user_id, name, snapshot)
     values (fid, auth.uid(), left(p_name, 40), p_snapshot)
     on conflict (family_id, user_id)
