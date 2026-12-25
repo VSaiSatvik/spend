@@ -202,6 +202,7 @@
   .lg{display:flex;justify-content:space-between;padding:10px 0;font-size:14px;border-top:1px solid #EEF1F4;}
   .lg:first-child{border-top:none;}
   .lg .pos{font-family:var(--mono);font-weight:600;color:var(--accent);}
+  .lg .na{color:var(--muted);}
   .lg .neg{font-family:var(--mono);font-weight:600;color:var(--flag);}
   .tipsh{font-size:12px;color:var(--muted);margin:6px 0 6px;}
   .tip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;
@@ -566,6 +567,17 @@
   function budgetFor(key){
     if(db.budgets && typeof db.budgets[key] === "number") return db.budgets[key];
     return (typeof db.budget === "number") ? db.budget : null;
+  }
+  // Income for a month: set for that month, else the usual income from the month
+  // it was set onward. null when none was given (that month counts its budget instead).
+  function incomeSet(key){
+    if(db.incomes && typeof db.incomes[key] === "number") return db.incomes[key];
+    if(typeof db.income === "number" && db.income > 0 && db.incomeSince && key >= db.incomeSince) return db.income;
+    return null;
+  }
+  function incomeFor(key){
+    var i = incomeSet(key);
+    return i !== null ? i : budgetFor(key);
   }
   function totalFor(key){
     return db.items.reduce(function(s,e){
@@ -1102,7 +1114,7 @@
     h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
          '<input id="bamt" inputmode="decimal" placeholder="'+(cur ? cur.toFixed(0) : '1500')+'" value="'+esc(state.bAmt)+'"></div>';
     h += '<div class="crown" id="bplan" style="margin:0 0 14px">'+planText(inc, amt)+'</div>';
-    h += '<div class="eyebrow">Budget applies to</div>';
+    h += '<div class="eyebrow">Applies to</div>';
     h += '<div class="chips" style="margin-top:0;margin-bottom:16px">'+
          '<button class="chip'+(state.bScope==="all"?' on':'')+'" data-scope="all" style="padding:7px 11px;font-size:13px">Every month</button>'+
          '<button class="chip'+(state.bScope==="one"?' on':'')+'" data-scope="one" style="padding:7px 11px;font-size:13px">Only '+MONTHS[state.m]+'</button>'+
@@ -1141,18 +1153,23 @@
   // each future month saves income minus that month's budget.
   function savingsPlan(){
     var nk = mkey(today.getFullYear(), today.getMonth());
-    var inc = db.income, bud = budgetFor(nk);
+    var inc = incomeSet(nk), bud = budgetFor(nk);
     if(!(inc > 0) || !(bud > 0)) return null;
     // Every earlier month you logged expenses in adds income minus spending
     // (a month over your income takes from savings); things bought come out.
-    var months = {};
-    db.items.forEach(function(e){ var m = e.date.slice(0,7); if(monthsBetween(m, nk) > 0) months[m] = 1; });
-    var saved = db.savedStart || 0, history = [];
-    Object.keys(months).sort().forEach(function(k){
-      var sp = totalFor(k), b = budgetFor(k) || bud;
-      saved += inc - sp;
-      history.push({k:k, spent:sp, budget:b, saved:inc - sp, vsPlan:b - sp});
+    var months = {}, first = null;
+    db.items.forEach(function(e){
+      var m = e.date.slice(0,7);
+      if(monthsBetween(m, nk) > 0){ months[m] = 1; if(!first || m < first) first = m; }
     });
+    var saved = db.savedStart || 0, history = [];
+    for(var k = first; k && monthsBetween(k, nk) > 0; k = addMonths(k, 1)){
+      if(!months[k]){ history.push({k:k, none:true}); continue; }   // app not used that month
+      var sp = totalFor(k), b = budgetFor(k) || bud, ik = incomeFor(k);
+      if(!(ik > 0)) ik = sp;                                       // nothing to measure against
+      saved += ik - sp;
+      history.push({k:k, spent:sp, budget:b, income:ik, saved:ik - sp, vsPlan:b - sp, guessed:incomeSet(k) === null});
+    }
     var bought = db.purchases || [];
     bought.forEach(function(x){ saved -= x.price; });
     var spentNow = totalFor(nk);
@@ -1162,7 +1179,7 @@
     var pool = saved + thisMonth;
     function budAt(i){ return budgetFor(addMonths(nk, i)) || bud; }
     var F = [0];                                        // F[n] = saved over the next n months
-    for(var i = 1; i <= 240; i++) F.push(F[i-1] + (inc - budAt(i)));
+    for(var i = 1; i <= 240; i++) F.push(F[i-1] + ((incomeFor(addMonths(nk, i)) || inc) - budAt(i)));
     var goals = (db.goals || []).slice().sort(function(a, b){
       return a.by < b.by ? -1 : a.by > b.by ? 1 : a.added - b.added;
     });
@@ -1226,7 +1243,7 @@
       if(P.over > 0){
         h += '<div class="gnote" style="color:var(--flag)">You&rsquo;re '+aed(P.over)+' over budget this month.</div>';
       }
-      var last = P.history[P.history.length - 1];
+      var last = P.history.filter(function(m){ return !m.none; }).slice(-1)[0];
       if(last && Math.abs(last.vsPlan) >= 1){
         h += '<div class="gnote">In '+MONTHS[+last.k.split("-")[1]-1]+' you saved '+aed(Math.abs(last.vsPlan))+
              (last.vsPlan > 0 ? ' more than planned.' : ' less than planned.')+'</div>';
@@ -1279,11 +1296,12 @@
       // Where "saved so far" comes from, newest first.
       var lines = [{t:MONTHS[today.getMonth()]+' so far', v:P.leftNow}];
       P.bought.slice().reverse().forEach(function(x){ lines.push({t:'Bought '+esc(x.name), v:-x.price}); });
-      P.history.slice().reverse().forEach(function(m){ lines.push({t:mlabel(m.k), v:m.saved}); });
+      P.history.slice().reverse().forEach(function(m){ lines.push(m.none ? {t:mlabel(m.k), na:true} : {t:mlabel(m.k), v:m.saved}); });
       if(db.savedStart) lines.push({t:'Earlier', v:db.savedStart});
       h += '<div class="sechead">How you got here</div><div class="ledger">';
       lines.slice(0, 14).forEach(function(l){
-        h += '<div class="lg"><span>'+l.t+'</span><span class="'+(l.v < 0 ? 'neg' : 'pos')+'">'+(l.v < 0 ? '&minus;' : '+')+aed(Math.abs(l.v)).replace("AED ","")+'</span></div>';
+        h += l.na ? '<div class="lg"><span>'+l.t+'</span><span class="na">n/a</span></div>'
+                  : '<div class="lg"><span>'+l.t+'</span><span class="'+(l.v < 0 ? 'neg' : 'pos')+'">'+(l.v < 0 ? '&minus;' : '+')+aed(Math.abs(l.v)).replace("AED ","")+'</span></div>';
       });
       h += '</div>';
     }
@@ -1984,8 +2002,10 @@
     if(ob) ob.onclick = function(){
       var cur = budgetFor(mkey(state.y, state.m));
       state.bAmt = cur ? String(cur) : "";
-      state.bInc = db.income ? String(db.income) : "";
-      state.bScope = (db.budgets && typeof db.budgets[mkey(state.y,state.m)] === "number") ? "one" : "all";
+      var ik = incomeSet(mkey(state.y, state.m));
+      state.bInc = ik ? String(ik) : "";
+      var vk = mkey(state.y, state.m);
+      state.bScope = ((db.budgets && typeof db.budgets[vk] === "number") || (db.incomes && typeof db.incomes[vk] === "number")) ? "one" : "all";
       state.budgetSheet = true; render();
       var el = document.getElementById(db.income ? "bamt" : "binc"); if(el) el.focus();
     };
@@ -2402,16 +2422,24 @@
   function saveBudget(){
     var amt = parseFloat(state.bAmt), inc = parseFloat(state.bInc);
     if(!(amt > 0) && !(inc > 0)) return;
+    var k = mkey(state.y, state.m);
+    if(!db.incomes) db.incomes = {};
     if(inc > 0){
-      db.income = Math.round(inc * 100) / 100;
-      // Savings are counted from the month income was first set.
-      if(!db.incomeSince) db.incomeSince = mkey(today.getFullYear(), today.getMonth());
+      inc = Math.round(inc * 100) / 100;
+      if(state.bScope === "one"){
+        db.incomes[k] = inc;                             // just this month
+      } else {
+        db.income = inc;                                 // this month onward
+        if(!db.incomeSince || k < db.incomeSince) db.incomeSince = k;
+        Object.keys(db.incomes).forEach(function(m){ if(m >= k) delete db.incomes[m]; });
+      }
+    } else if(state.bScope === "one"){
+      delete db.incomes[k];
     } else {
       db.income = null;
     }
     if(amt > 0){
       amt = Math.round(amt * 100) / 100;
-      var k = mkey(state.y, state.m);
       if(state.bScope === "one"){
         db.budgets[k] = amt;
       } else {
