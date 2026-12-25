@@ -10,6 +10,8 @@
 <meta name="apple-mobile-web-app-title" content="Spend">
 <meta name="theme-color" content="#F1F3F6">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
 <style>
   :root{
     --paper:#F1F3F6; --card:#FFFFFF; --ink:#16202A; --inkSoft:#3E4B58;
@@ -520,9 +522,12 @@
   if(Array.isArray(db)) db = {items: db};
   if(!db || !db.items){
     var stamp = iso(today);
-    db = {items: SEED.map(function(s,i){
-      return {id:"s"+i, name:s.name, amount:s.amount, category:s.category, date:stamp};
-    })};
+    db = {items: []};
+  }
+  if(!db.seedCleared){
+    // The old sample expenses all had ids s0..s8; take them out once.
+    db.items = db.items.filter(function(e){ return !/^s\d+$/.test(String(e.id)); });
+    db.seedCleared = true;
   }
   if(!db.rules) db.rules = {};
   if(!db.cats || !db.cats.length) db.cats = DEFAULT_CATS.map(function(c){ return {id:c.id,label:c.label,color:c.color}; });
