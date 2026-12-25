@@ -64,7 +64,7 @@
 
   /* charts */
   .amtrow{display:flex;align-items:baseline;gap:10px;margin-bottom:22px;}
-  #bamt{flex:1;min-width:0;background:none;border:none;border-bottom:1px solid var(--line);
+  #bamt,#binc,#gstart{flex:1;min-width:0;background:none;border:none;border-bottom:1px solid var(--line);
     outline:none;font-family:var(--mono);font-size:38px;letter-spacing:-.02em;color:var(--ink);padding-bottom:7px;}
   .donutwrap{position:relative;display:flex;justify-content:center;margin:4px 0 18px;}
   .dcenter{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
@@ -176,6 +176,30 @@
   .cardrow .sw{width:16px;height:11px;border-radius:3px;flex-shrink:0;}
   .presets{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px;}
 
+  /* currency */
+  .cursel{font-family:var(--mono);font-size:15px;color:var(--muted);margin-right:8px;background:none;border:none;
+    -webkit-appearance:none;appearance:none;padding:2px 14px 2px 0;outline:none;cursor:pointer;
+    background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);
+    background-position:calc(100% - 6px) 55%,calc(100% - 2px) 55%;background-size:4px 4px;background-repeat:no-repeat;}
+  .conv{text-align:center;font-family:var(--mono);font-size:11px;color:var(--muted);letter-spacing:.04em;margin:-4px 0 10px;min-height:14px;}
+  .ramt{text-align:right;}
+  .rorig{display:block;font-size:10px;color:var(--muted);margin-top:2px;letter-spacing:.02em;}
+  /* save for */
+  .goal{padding:14px 2px;border-bottom:1px solid var(--line);}
+  .goal .gt{display:flex;align-items:baseline;gap:8px;}
+  .goal .gn{flex:1;font-size:15px;}
+  .goal .gp{font-family:var(--mono);font-size:15px;}
+  .goal .gd{font-family:var(--mono);font-size:10px;letter-spacing:.08em;color:var(--muted);margin-top:3px;text-transform:uppercase;}
+  .goal .gbar{height:6px;border-radius:3px;background:var(--line);margin-top:9px;overflow:hidden;}
+  .goal .gbar div{height:100%;border-radius:3px;background:var(--accent);}
+  .goal .gs{font-size:13px;margin-top:8px;line-height:1.45;color:var(--inkSoft);}
+  .goal .gs.good{color:var(--accent);} .goal .gs.bad{color:var(--flag);}
+  .gnote{font-size:12px;color:var(--muted);margin:-4px 2px 10px;line-height:1.45;}
+  .goal .gx{font-size:12px;color:var(--muted);margin-top:4px;line-height:1.45;}
+  .goal .gact{display:flex;gap:14px;margin-top:8px;}
+  .goal .gact button{font-size:12px;color:var(--muted);text-decoration:underline;}
+  .grow{display:flex;gap:10px;margin-bottom:10px;}
+  .grow .field{margin-bottom:0;min-width:0;}
   /* shared-with bar */
   .sharebar{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;padding:9px 12px 9px 10px;
     border-radius:14px;border:1px solid var(--line);background:var(--card);text-align:left;}
@@ -235,6 +259,18 @@
     {id:"home",    label:"Home & bills", color:"#7B3F9E"},
     {id:"other",   label:"Other",        color:"#8B9A93"}
   ];
+  // Home currency is AED; other currencies convert at the day's rate.
+  var CURRENCIES = [["AED","UAE dirham"],["USD","US dollar"],["EUR","Euro"],["GBP","British pound"],["INR","Indian rupee"],
+    ["SAR","Saudi riyal"],["QAR","Qatari riyal"],["OMR","Omani rial"],["KWD","Kuwaiti dinar"],["BHD","Bahraini dinar"],
+    ["PKR","Pakistani rupee"],["LKR","Sri Lankan rupee"],["NPR","Nepalese rupee"],["PHP","Philippine peso"],["EGP","Egyptian pound"],
+    ["TRY","Turkish lira"],["JPY","Japanese yen"],["CNY","Chinese yuan"],["THB","Thai baht"],["SGD","Singapore dollar"],
+    ["MYR","Malaysian ringgit"],["IDR","Indonesian rupiah"],["AUD","Australian dollar"],["CAD","Canadian dollar"],["CHF","Swiss franc"]];
+  // Units per 1 AED. Rough figures, only used until live rates have loaded once.
+  var FALLBACK_RATES = {USD:0.2723,EUR:0.26,GBP:0.215,INR:23.4,SAR:1.021,QAR:0.991,OMR:0.1048,KWD:0.0837,BHD:0.1026,
+    PKR:76,LKR:80,NPR:37.5,PHP:15.9,EGP:13.5,TRY:9.6,JPY:41,CNY:1.97,THB:9.2,SGD:0.355,MYR:1.24,IDR:4400,AUD:0.42,CAD:0.38,CHF:0.24};
+  var CUR_SYMBOLS = {"$":"USD","\u20ac":"EUR","\u00a3":"GBP","\u20b9":"INR","\u00a5":"JPY"};
+  var CUR_WORDS = {dollar:"USD",dollars:"USD",euro:"EUR",euros:"EUR",pound:"GBP",pounds:"GBP",quid:"GBP",
+    rupee:"INR",rupees:"INR",rs:"INR",riyal:"SAR",riyals:"SAR",yen:"JPY",baht:"THB",lira:"TRY"};
   var CARD_COLORS = ["#1F6F5C","#B43B2E","#3A6FD8","#C9821B","#7B3F9E","#2F7F72","#96324F","#5B52B5"];
   var HOLDERS = ["Me","Dad","Mom","Wife","Husband","Partner"];
   var PALETTE = ["#1B6E8C","#A65B2E","#4E7F3E","#B0357A","#5B52B5","#8A6D14","#2F7F72","#96324F"];
@@ -374,6 +410,8 @@
   // Family linking: who you are, and the snapshots others have shared with you.
   if(!db.me) db.me = {id:"u"+Date.now().toString(36)+Math.random().toString(36).slice(2,7), name:""};
   if(!db.family) db.family = [];
+  if(!db.goals) db.goals = [];
+  if(typeof db.income === "undefined") db.income = null;
   write(db);
 
   function cardExists(id){
@@ -384,6 +422,29 @@
     for(var i=0;i<db.cards.length;i++){ if(db.cards[i].id===id) return db.cards[i]; }
     return {id:id, name:"Card", holder:"", color:"#8B9A93"};
   }
+  function rateOf(c){
+    if(!c || c === "AED") return 1;
+    return (db.rates && db.rates.r && db.rates.r[c]) || FALLBACK_RATES[c] || null;
+  }
+  function liveRate(c){ return c === "AED" || !!(db.rates && db.rates.r && db.rates.r[c]); }
+  function toAED(amt, c){ var r = rateOf(c); return r ? amt / r : amt; }
+  function fmtRate(c){
+    var per = 1 / rateOf(c);   // AED for 1 unit
+    return "1 "+c+" = "+(per >= 1 ? per.toFixed(per >= 100 ? 1 : 3) : per.toFixed(4))+" AED";
+  }
+  function refreshRates(force){
+    if(!navigator.onLine || !window.fetch) return;
+    if(!force && db.rates && Date.now() - db.rates.at < 12*3600*1000) return;
+    fetch("https://open.er-api.com/v6/latest/AED").then(function(r){ return r.json(); }).then(function(j){
+      if(!j || j.result !== "success" || !j.rates) return;
+      var keep = {};
+      CURRENCIES.forEach(function(c){ if(j.rates[c[0]] > 0) keep[c[0]] = j.rates[c[0]]; });
+      db.rates = {at: Date.now(), r: keep};
+      write(db);
+      if(state.sheet) refreshSheet();
+    }).catch(function(){ /* keep the last rates we had */ });
+  }
+
   function nextCardColor(){
     var used = db.cards.map(function(c){ return c.color; });
     for(var i=0;i<CARD_COLORS.length;i++){ if(used.indexOf(CARD_COLORS[i]) === -1) return CARD_COLORS[i]; }
@@ -461,8 +522,25 @@
     }
     return null;
   }
+  // Spot a currency typed next to the amount: "5 usd", "$5", "12 euros", "rs 300".
+  function detectCur(text){
+    var m = text.match(/([$\u20ac\u00a3\u20b9\u00a5])\s*\d/);
+    if(m) return CUR_SYMBOLS[m[1]];
+    var alt = CURRENCIES.map(function(c){ return c[0]; }).filter(function(c){ return c !== "TRY"; }).concat(Object.keys(CUR_WORDS), ["dhs","dh","dirhams?"]).join("|");
+    m = text.match(new RegExp("\\d\\s*("+alt+")\\b|\\b("+alt+")\\s*\\d", "i"));
+    if(!m) return null;
+    var w = (m[1] || m[2]).toLowerCase();
+    if(/^(dhs?|dirhams?|aed)$/.test(w)) return "AED";
+    return CUR_WORDS[w] || w.toUpperCase();
+  }
   function parseEntry(text){
-    var t = text.replace(/\b(aed|dhs|dhrs|dh|dirhams?)\b/gi, " ");
+    var cur = detectCur(text);
+    var t = text.replace(/\b(aed|dhs|dhrs|dh|dirhams?)\b/gi, " ").replace(/[$\u20ac\u00a3\u20b9\u00a5]/g, " ");
+    if(cur && cur !== "AED"){
+      var words = [cur].concat(Object.keys(CUR_WORDS).filter(function(k){ return CUR_WORDS[k] === cur; }));
+      t = t.replace(new RegExp("(\\d\\s*)\\b("+words.join("|")+")\\b|\\b("+words.join("|")+")\\b(\\s*\\d)", "gi"),
+                    function(all, a, b, c2, d){ return (a || "") + " " + (d || ""); });
+    }
     var nums = t.match(/\d+(\.\d+)?/g);
     var amount = null, name = t;
     if(nums && nums.length){
@@ -473,7 +551,7 @@
     }
     name = name.replace(/[-\u2013\u2014,:]+/g," ").replace(/\s+/g," ").trim();
     if(name) name = name.charAt(0).toUpperCase() + name.slice(1);
-    return {amount: amount, name: name, cat: guessCat(text)};
+    return {amount: amount, name: name, cat: guessCat(text), cur: cur};
   }
 
   var state = {
@@ -484,7 +562,9 @@
     adding: false, newName: "",
     insights: false, pick: null,
     search: false, q: "",
-    budgetSheet: false, bAmt: "", bScope: "all",
+    budgetSheet: false, bAmt: "", bScope: "all", bInc: "",
+    cur: "AED",                 // currency picked in the add sheet
+    goalSheet: false, gName: "", gPrice: "", gBy: "", goalMsg: "",
     card: null,                 // card filter on the main screen; null = all cards
     entryCard: null,            // card chosen in the add sheet
     cardSheet: false, newCardName: "", newCardHolder: "",
@@ -577,6 +657,7 @@
          '<button id="oinsights">Insights</button>'+
          '<button id="obudget">Budget</button>'+
          '<button id="editcats">Categories</button>'+
+         '<button id="osave">Save for</button>'+
          '</div>';
     h += '</div>';
 
@@ -603,7 +684,8 @@
                  '<span class="dot" style="background:'+c.color+'"></span>'+
                  '<span class="rname">'+esc(e.name)+'<span class="rcat">'+esc(c.label)+
                  (db.cards.length > 1 && !state.card ? ' &middot; '+esc(cardOf(e.card).name) : '')+'</span></span>'+
-                 '<span class="ramt">'+e.amount.toFixed(2)+'</span></button>';
+                 '<span class="ramt">'+e.amount.toFixed(2)+
+                 (e.orig ? '<span class="rorig">'+esc(e.orig.c)+' '+e.orig.a.toFixed(2)+'</span>' : '')+'</span></button>';
           if(state.openRow === e.id){
             h += '<div class="del"><button class="delbtn" data-del="'+e.id+'">Delete this expense</button></div>';
           }
@@ -622,10 +704,24 @@
     if(state.search) h += searchHTML();
     if(state.budgetSheet) h += budgetHTML();
     if(state.cardSheet) h += cardSheetHTML();
+    if(state.goalSheet) h += goalsHTML();
     if(state.famSheet) h += famHTML();
 
     document.getElementById("app").innerHTML = h;
     wire();
+  }
+
+  function curSelectHTML(cur){
+    var h = '<select id="curpick" class="cursel" aria-label="Currency">';
+    CURRENCIES.forEach(function(c){
+      h += '<option value="'+c[0]+'"'+(c[0]===cur?' selected':'')+'>'+c[0]+'</option>';
+    });
+    return h + '</select>';
+  }
+  function convText(amount, cur){
+    if(!cur || cur === "AED") return "";
+    var r = fmtRate(cur) + (liveRate(cur) ? "" : " (approx.)");
+    return amount > 0 ? "&asymp; AED "+toAED(amount, cur).toFixed(2)+" &middot; "+r : r;
   }
 
   function sheetHTML(){
@@ -634,6 +730,7 @@
     var unsure = state.auto && !p.cat && p.name.length > 0;
     var ok = p.amount > 0 && p.name.length > 0 && !!cat;
     var a = (p.amount > 0 ? p.amount : 0).toFixed(2).split(".");
+    var cur = p.cur || state.cur;
 
     var eyebrow = "CATEGORY";
     if(unsure) eyebrow = "NOT SURE WHAT THIS IS &mdash; PICK ONE";
@@ -641,10 +738,11 @@
 
     var h = '<div class="scrim" id="scrim"><div class="sheet">';
     h += '<div class="sheethead"><span class="sheettitle">NEW EXPENSE</span><button class="cancel" id="cancel">Cancel</button></div>';
-    h += '<div class="readout"><span class="cur">AED</span>'+
+    h += '<div class="readout">'+curSelectHTML(cur)+
          '<span class="big'+(p.amount>0?'':' muted-num')+'">'+a[0]+'</span><span class="fils">.'+a[1]+'</span></div>';
+    h += '<div class="conv" id="conv">'+convText(p.amount, cur)+'</div>';
     h += '<input id="entry" placeholder="Car wash 45" value="'+esc(state.text)+'" autocomplete="off" autocapitalize="sentences">';
-    h += '<div class="hint">Type it however you like &mdash; &ldquo;McD 17&rdquo;, &ldquo;gift for Arnav 36.95&rdquo;. The number is the amount.</div>';
+    h += '<div class="hint">Type it however you like &mdash; &ldquo;McD 17&rdquo;, &ldquo;gift for Arnav 36.95&rdquo;, &ldquo;taxi 12 USD&rdquo;. The number is the amount; tap the currency to change it.</div>';
     h += '<div class="eyebrow'+(unsure?' ask':'')+'">'+eyebrow+'</div>';
     h += '<div class="chips" style="margin-top:0;margin-bottom:16px">';
     db.cats.forEach(function(c){
@@ -870,27 +968,171 @@
     var key = mkey(state.y, state.m);
     var cur = budgetFor(key);
     var spent = totalFor(key);
-    var amt = parseFloat(state.bAmt);
-    var ok = amt > 0;
+    var amt = parseFloat(state.bAmt), inc = parseFloat(state.bInc);
+    var ok = amt > 0 || inc > 0;
 
     var h = '<div class="scrim" id="bscrim"><div class="sheet">';
-    h += '<div class="sheethead"><span class="sheettitle">MONTHLY BUDGET</span>'+
+    h += '<div class="sheethead"><span class="sheettitle">INCOME &amp; BUDGET</span>'+
          '<button class="cancel" id="bclose">Cancel</button></div>';
-    h += '<div class="amtrow"><span class="cur">AED</span>'+
-         '<input id="bamt" inputmode="decimal" placeholder="'+(cur ? cur.toFixed(0) : '2000')+'" value="'+esc(state.bAmt)+'"></div>';
-    h += '<div class="eyebrow">APPLY IT TO</div>';
+    h += '<div class="eyebrow">MONTHLY INCOME</div>';
+    h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
+         '<input id="binc" inputmode="decimal" placeholder="'+(db.income ? db.income.toFixed(0) : '2000')+'" value="'+esc(state.bInc)+'"></div>';
+    h += '<div class="hint" style="margin-top:0">What comes in each month &mdash; salary, allowance, anything regular.</div>';
+    h += '<div class="eyebrow">SPENDING BUDGET</div>';
+    h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
+         '<input id="bamt" inputmode="decimal" placeholder="'+(cur ? cur.toFixed(0) : '1500')+'" value="'+esc(state.bAmt)+'"></div>';
+    h += '<div class="hint" style="margin-top:0">What you allow yourself to spend.</div>';
+    h += '<div class="crown" id="bplan" style="margin:0 0 14px">'+planText(inc, amt)+'</div>';
+    h += '<div class="eyebrow">APPLY THE BUDGET TO</div>';
     h += '<div class="chips" style="margin-top:0;margin-bottom:16px">'+
          '<button class="chip'+(state.bScope==="all"?' on':'')+'" data-scope="all" style="padding:7px 11px;font-size:13px">Every month</button>'+
          '<button class="chip'+(state.bScope==="one"?' on':'')+'" data-scope="one" style="padding:7px 11px;font-size:13px">Only '+MONTHS[state.m]+'</button>'+
          '</div>';
-    h += '<button class="savebtn" id="bsave"'+(ok?'':' disabled')+'>Save budget</button>';
+    h += '<button class="savebtn" id="bsave"'+(ok?'':' disabled')+'>Save</button>';
 
     if(cur){
       h += '<div class="hint" style="margin-top:16px">Right now: AED '+spent.toFixed(2)+' of '+cur.toFixed(2)+
            ' &mdash; '+(spent>cur ? (spent-cur).toFixed(2)+' over.' : (cur-spent).toFixed(2)+' left.')+'</div>';
       h += '<button class="setbudget" id="bclear">Remove the budget</button>';
     } else {
-      h += '<div class="hint" style="margin-top:16px">Set one and the bar on the main screen fills up as you spend, so you can see what is left at a glance.</div>';
+      h += '<div class="hint" style="margin-top:16px">With a budget, the bar on the main screen fills up as you spend. With income too, Save for can plan what you&rsquo;re saving up for.</div>';
+    }
+    h += '</div></div>';
+    return h;
+  }
+  function planText(inc, amt){
+    if(!(inc > 0) || !(amt > 0)) return 'Add both and you&rsquo;ll see how much you save each month.';
+    var sv = inc - amt;
+    if(sv < 0) return '<span style="color:var(--flag)">That budget is AED '+(-sv).toFixed(0)+' more than you earn.</span>';
+    if(sv === 0) return 'You&rsquo;d spend everything you earn &mdash; nothing left to save.';
+    return 'You&rsquo;ll save <b>AED '+sv.toFixed(0)+'</b> a month &mdash; '+Math.round(sv/inc*100)+'% of your income.';
+  }
+
+  // ---- save for -------------------------------------------------------------
+  function monthsBetween(a, b){ var x = a.split("-"), y = b.split("-"); return (+y[0] - +x[0])*12 + (+y[1] - +x[1]); }
+  function addMonths(k, n){ var x = k.split("-"), d = new Date(+x[0], +x[1]-1+n, 1); return mkey(d.getFullYear(), d.getMonth()); }
+  function mlabel(k){ var x = k.split("-"); return MONTHS[+x[1]-1].slice(0,3)+" "+x[0]; }
+  function plural(n, w){ return n+" "+w+(n === 1 ? "" : "s"); }
+  function aed(x){ return "AED "+Math.round(x).toLocaleString("en-US"); }
+
+  // Savings so far are real: income minus what you actually spent, each month
+  // since income was set. This month is assumed to cost at least the budget.
+  // Goals are funded in date order from that pot plus the planned monthly saving.
+  function savingsPlan(){
+    var nk = mkey(today.getFullYear(), today.getMonth());
+    var inc = db.income, bud = budgetFor(nk);
+    if(!(inc > 0) || !(bud > 0)) return null;
+    var S = inc - bud;
+    var since = db.incomeSince || nk;
+    if(monthsBetween(since, nk) < 0) since = nk;
+    var saved = db.savedStart || 0, history = [];
+    for(var k = since; monthsBetween(k, nk) > 0; k = addMonths(k, 1)){
+      var sp = totalFor(k), b = budgetFor(k) || bud;
+      saved += inc - sp;
+      history.push({k:k, spent:sp, budget:b, saved:inc - sp, vsPlan:b - sp});
+    }
+    var spentNow = totalFor(nk);
+    var thisMonth = inc - Math.max(spentNow, bud);
+    var pool = saved + thisMonth;
+    var goals = (db.goals || []).slice().sort(function(a, b){
+      return a.by < b.by ? -1 : a.by > b.by ? 1 : a.added - b.added;
+    });
+    var cum = 0;
+    var rows = goals.map(function(g){
+      var before = cum; cum += g.price;
+      var r = {g:g, mL:monthsBetween(nk, g.by), need:cum - pool,
+               have:Math.max(0, Math.min(g.price, saved - before)), enough:saved >= cum};
+      r.pct = g.price > 0 ? r.have / g.price : 1;
+      if(r.need <= 0.005) r.status = "ready";
+      else if(S <= 0) r.status = "stuck";
+      else {
+        r.monthsLeft = Math.ceil(r.need / S - 1e-9);
+        r.readyBy = addMonths(nk, r.monthsLeft);
+        if(r.monthsLeft <= r.mL){ r.status = "ontrack"; r.spare = r.mL > 0 ? S - r.need / r.mL : 0; }
+        else { r.status = "late"; r.lateBy = r.monthsLeft - Math.max(r.mL, 0); r.extra = r.mL > 0 ? r.need / r.mL - S : null; }
+      }
+      return r;
+    });
+    return {nk:nk, inc:inc, bud:bud, S:S, saved:saved, spentNow:spentNow, thisMonth:thisMonth,
+            pool:pool, history:history, goals:rows, over:Math.max(0, spentNow - bud)};
+  }
+
+  function goalsHTML(){
+    var P = savingsPlan();
+    var h = '<div class="scrim" id="gscrim"><div class="sheet">';
+    h += '<div class="sheethead"><span class="sheettitle">SAVE FOR</span><button class="cancel" id="gclose">Done</button></div>';
+
+    if(!P){
+      h += '<div class="crown" style="margin-top:0">To plan your saving I need two numbers: your monthly <b>income</b> and your <b>spending budget</b>. '+
+           'The difference is what you save each month.</div>';
+      h += '<button class="savebtn" id="gtobudget">Set income &amp; budget</button>';
+    } else {
+      // Summary
+      h += '<div class="crown" style="margin-top:0">';
+      if(P.S > 0) h += 'You save <b>'+aed(P.S)+'</b> a month <span style="color:var(--muted)">('+aed(P.inc)+' income &minus; '+aed(P.bud)+' budget)</span>';
+      else h += '<span style="color:var(--flag)">Your budget leaves nothing to save each month.</span>';
+      h += '<br>Saved so far: <b>'+aed(P.saved)+'</b>';
+      if(P.thisMonth > 0) h += ' &middot; about '+aed(P.thisMonth)+' more by the end of '+MONTHS[today.getMonth()]+(P.over ? '' : ' if you stay on budget');
+      h += '</div>';
+
+      // How this month and last month moved things.
+      var next = P.goals.filter(function(r){ return r.status !== "ready" && r.mL > 0; })[0];
+      if(P.over > 0){
+        h += '<div class="gnote" style="color:var(--flag)">You&rsquo;re '+aed(P.over)+' over budget this month'+
+             (next ? ', so '+esc(next.g.name)+' needs about '+aed(P.over / next.mL)+' extra a month to stay on '+mlabel(next.g.by)+'.' : '.')+'</div>';
+      } else if(next){
+        h += '<div class="gnote">Every AED 100 you go over budget adds about '+aed(100 / next.mL)+
+             ' a month to stay on track for '+esc(next.g.name)+'; every AED 100 under takes the same off.</div>';
+      }
+      var last = P.history[P.history.length - 1];
+      if(last && Math.abs(last.vsPlan) >= 1){
+        h += '<div class="gnote">In '+MONTHS[+last.k.split("-")[1]-1]+' you saved '+aed(Math.abs(last.vsPlan))+
+             (last.vsPlan > 0 ? ' more than planned &mdash; that&rsquo;s already counted.' : ' less than planned &mdash; that&rsquo;s already counted.')+'</div>';
+      }
+
+      // Goals
+      if(P.goals.length) h += '<div class="sechead">Your goals</div>';
+      P.goals.forEach(function(r){
+        var g = r.g, st = "", cls = "", x = "";
+        if(r.status === "ready"){
+          if(r.enough){ st = "You&rsquo;ve saved enough &mdash; it&rsquo;s yours whenever you want it."; cls = " good"; }
+          else { st = "Covered by the end of "+MONTHS[today.getMonth()]+" if you stay on budget."; cls = " good"; }
+        } else if(r.status === "stuck"){
+          st = aed(r.need)+" to go, but your budget leaves nothing to save. Lower it in Budget."; cls = " bad";
+        } else if(r.status === "ontrack"){
+          st = plural(r.monthsLeft, "more month")+" of saving &middot; ready by "+mlabel(r.readyBy)+" &mdash; on track for "+mlabel(g.by)+"."; cls = " good";
+          if(r.spare >= 1) x = "You could spend up to "+aed(r.spare)+" more a month and still make it.";
+        } else {
+          st = "At this rate it&rsquo;s "+mlabel(r.readyBy)+", "+plural(r.lateBy, "month")+" after "+mlabel(g.by)+"."; cls = " bad";
+          if(r.extra !== null) x = "Save "+aed(r.extra)+" more a month &mdash; spend no more than "+aed(Math.max(0, P.bud - r.extra))+" &mdash; to make "+mlabel(g.by)+".";
+          else x = "Your date is this month and you&rsquo;re "+aed(r.need)+" short. Pick a later month or save the difference.";
+        }
+        h += '<div class="goal"><div class="gt"><span class="gn">'+esc(g.name)+'</span><span class="gp">'+aed(g.price)+'</span></div>';
+        h += '<div class="gd">By '+mlabel(g.by)+' &middot; '+aed(r.have)+' set aside</div>';
+        h += '<div class="gbar"><div style="width:'+Math.min(100, r.pct*100).toFixed(1)+'%"></div></div>';
+        h += '<div class="gs'+cls+'">'+st+'</div>';
+        if(x) h += '<div class="gx">'+x+'</div>';
+        h += '<div class="gact"><button data-boughtgoal="'+g.id+'">Bought it</button><button data-killgoal="'+g.id+'">Remove</button></div>';
+        h += '</div>';
+      });
+      if(P.goals.length > 1) h += '<div class="hint" style="margin-top:10px">Goals are saved for in date order: the earliest one gets your savings first.</div>';
+    }
+
+    // Add a goal
+    h += '<div class="sechead">Add something to save for</div>';
+    h += '<input id="gname" class="field" style="margin-bottom:10px" placeholder="What is it? e.g. New iPhone" value="'+esc(state.gName)+'" autocapitalize="sentences" autocomplete="off">';
+    h += '<div class="grow"><input id="gprice" class="field" style="flex:1" inputmode="decimal" placeholder="Price in AED" value="'+esc(state.gPrice)+'">'+
+         '<input id="gby" class="field" style="flex:1" type="month" min="'+mkey(today.getFullYear(), today.getMonth())+'" value="'+esc(state.gBy)+'" aria-label="Buy by"></div>';
+    var gok = state.gName.trim() && parseFloat(state.gPrice) > 0 && /^\d{4}-\d{2}$/.test(state.gBy);
+    h += '<button class="savebtn" id="gadd"'+(gok ? '' : ' disabled')+'>Add goal</button>';
+    if(state.goalMsg) h += '<div class="note ok">'+esc(state.goalMsg)+'</div>';
+
+    if(P){
+      h += '<div class="sechead">Already saved before you started</div>';
+      h += '<div class="amtrow" style="margin-bottom:6px"><span class="cur">AED</span>'+
+           '<input id="gstart" inputmode="decimal" placeholder="0" value="'+(db.savedStart ? db.savedStart : '')+'"></div>';
+      h += '<div class="hint" style="margin-top:0">Money you already had put away when you set your income ('+mlabel(db.incomeSince || P.nk)+'). '+
+           'After that, every month adds what you earned minus what you actually spent.</div>';
     }
     h += '</div></div>';
     return h;
@@ -1451,6 +1693,11 @@
     var fil = document.querySelector(".readout .fils");
     if(big){ big.textContent = a[0]; big.className = "big" + (p.amount>0 ? "" : " muted-num"); }
     if(fil) fil.textContent = "." + a[1];
+    var cur = p.cur || state.cur;
+    var cp = document.getElementById("curpick");
+    if(cp && cp.value !== cur) cp.value = cur;
+    var cv = document.getElementById("conv");
+    if(cv) cv.innerHTML = convText(p.amount, cur);
     var eb = document.querySelector(".eyebrow");
     if(eb){
       eb.innerHTML = unsure ? "NOT SURE WHAT THIS IS &mdash; PICK ONE"
@@ -1514,6 +1761,8 @@
       state.adding = false; state.newName = "";
       state.date = inMonth ? iso(now) : mkey(state.y,state.m)+"-01";
       state.entryCard = state.card || db.lastCard;
+      state.cur = db.lastCur || "AED";
+      refreshRates();
       state.sheet = true; render();
       var el = document.getElementById("entry"); if(el) el.focus();
     };
@@ -1563,9 +1812,10 @@
     if(ob) ob.onclick = function(){
       var cur = budgetFor(mkey(state.y, state.m));
       state.bAmt = cur ? String(cur) : "";
+      state.bInc = db.income ? String(db.income) : "";
       state.bScope = (db.budgets && typeof db.budgets[mkey(state.y,state.m)] === "number") ? "one" : "all";
       state.budgetSheet = true; render();
-      var el = document.getElementById("bamt"); if(el) el.focus();
+      var el = document.getElementById(db.income ? "bamt" : "binc"); if(el) el.focus();
     };
     var bc = document.getElementById("bclose");
     if(bc) bc.onclick = function(){ state.budgetSheet = false; render(); };
@@ -1575,11 +1825,22 @@
     if(ba){
       ba.oninput = function(){
         this.value = this.value.replace(/[^0-9.]/g, "");
-        state.bAmt = this.value;
-        var b = document.getElementById("bsave");
-        if(b) b.disabled = !(parseFloat(this.value) > 0);
+        state.bAmt = this.value; budgetLive();
       };
       ba.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); saveBudget(); } };
+    }
+    var bi = document.getElementById("binc");
+    if(bi){
+      bi.oninput = function(){
+        this.value = this.value.replace(/[^0-9.]/g, "");
+        state.bInc = this.value; budgetLive();
+      };
+      bi.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); var n = document.getElementById("bamt"); if(n) n.focus(); } };
+    }
+    function budgetLive(){
+      var a = parseFloat(state.bAmt), i = parseFloat(state.bInc);
+      var b = document.getElementById("bsave"); if(b) b.disabled = !(a > 0 || i > 0);
+      var pl = document.getElementById("bplan"); if(pl) pl.innerHTML = planText(i, a);
     }
     document.querySelectorAll("[data-scope]").forEach(function(b){
       b.onclick = function(){ state.bScope = b.getAttribute("data-scope"); render(); };
@@ -1606,6 +1867,19 @@
     }
     var date = document.getElementById("date");
     if(date) date.onchange = function(){ state.date = this.value; };
+    var cpk = document.getElementById("curpick");
+    if(cpk) cpk.onchange = function(){
+      state.cur = this.value; db.lastCur = this.value;
+      // A currency typed in the text wins, so drop it when you pick one here.
+      var t = state.text, dc = detectCur(t);
+      if(dc && dc !== this.value){
+        state.text = t.replace(/[$\u20ac\u00a3\u20b9\u00a5]/g, "").replace(new RegExp("\\b("+dc+"|"+
+          Object.keys(CUR_WORDS).filter(function(k){ return CUR_WORDS[k] === dc; }).concat(["aed","dhs","dh"]).join("|")+")\\b", "gi"), "")
+          .replace(/\s+/g, " ").trim();
+        var en = document.getElementById("entry"); if(en) en.value = state.text;
+      }
+      write(db); refreshSheet();
+    };
 
     document.querySelectorAll("[data-pick]").forEach(function(b){
       b.onclick = function(){ state.auto = false; state.cat = b.dataset.pick; refreshSheet(); };
@@ -1654,6 +1928,60 @@
     }
     if(cc2) cc2.onclick = doCreate2;
     if(nn2) nn2.onkeydown = function(ev){ if(ev.key === "Enter"){ ev.preventDefault(); doCreate2(); } };
+
+    // ---- save for
+    var osv = document.getElementById("osave");
+    if(osv) osv.onclick = function(){
+      state.goalSheet = true; state.goalMsg = "";
+      if(!state.gBy) state.gBy = addMonths(mkey(today.getFullYear(), today.getMonth()), 6);
+      render();
+    };
+    function closeGoals(){ state.goalSheet = false; render(); }
+    var gcl = document.getElementById("gclose"); if(gcl) gcl.onclick = closeGoals;
+    var gsc = document.getElementById("gscrim"); if(gsc) gsc.onclick = function(ev){ if(ev.target === gsc) closeGoals(); };
+    var gtb = document.getElementById("gtobudget");
+    if(gtb) gtb.onclick = function(){ state.goalSheet = false; render(); var ob2 = document.getElementById("obudget"); if(ob2) ob2.click(); };
+    function goalOk(){
+      var b = document.getElementById("gadd");
+      if(b) b.disabled = !(state.gName.trim() && parseFloat(state.gPrice) > 0 && /^\d{4}-\d{2}$/.test(state.gBy));
+    }
+    var gn = document.getElementById("gname"); if(gn) gn.oninput = function(){ state.gName = this.value; goalOk(); };
+    var gp = document.getElementById("gprice");
+    if(gp) gp.oninput = function(){ this.value = this.value.replace(/[^0-9.]/g, ""); state.gPrice = this.value; goalOk(); };
+    var gb = document.getElementById("gby");
+    if(gb){ gb.onchange = gb.oninput = function(){ state.gBy = this.value; goalOk(); }; }
+    var gad = document.getElementById("gadd");
+    if(gad) gad.onclick = function(){
+      var price = parseFloat(state.gPrice);
+      if(!state.gName.trim() || !(price > 0) || !/^\d{4}-\d{2}$/.test(state.gBy)) return;
+      if(!db.goals) db.goals = [];
+      db.goals.push({id:"g"+Date.now(), name:state.gName.trim(), price:Math.round(price*100)/100, by:state.gBy, added:Date.now()});
+      state.goalMsg = "Added "+state.gName.trim()+".";
+      state.gName = ""; state.gPrice = "";
+      save(); render();
+    };
+    document.querySelectorAll("[data-killgoal]").forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute("data-killgoal");
+        db.goals = (db.goals || []).filter(function(g){ return g.id !== id; });
+        state.goalMsg = ""; save(); render();
+      };
+    });
+    document.querySelectorAll("[data-boughtgoal]").forEach(function(b){
+      b.onclick = function(){
+        var id = b.getAttribute("data-boughtgoal"), g = (db.goals || []).filter(function(x){ return x.id === id; })[0];
+        if(!g) return;
+        // Paid for out of savings, not this month's budget.
+        db.savedStart = Math.round(((db.savedStart || 0) - g.price) * 100) / 100;
+        db.goals = db.goals.filter(function(x){ return x.id !== id; });
+        state.goalMsg = "Enjoy your "+g.name+"! Its price came out of your savings."; save(); render();
+      };
+    });
+    var gst = document.getElementById("gstart");
+    if(gst){
+      gst.oninput = function(){ this.value = this.value.replace(/[^0-9.\-]/g, ""); };
+      gst.onchange = function(){ var v = parseFloat(this.value); db.savedStart = v ? Math.round(v*100)/100 : 0; save(); render(); };
+    }
 
     // ---- cards
     document.querySelectorAll("[data-card]").forEach(function(b){
@@ -1842,15 +2170,24 @@
   }
 
   function saveBudget(){
-    var amt = parseFloat(state.bAmt);
-    if(!(amt > 0)) return;
-    amt = Math.round(amt * 100) / 100;
-    var k = mkey(state.y, state.m);
-    if(state.bScope === "one"){
-      db.budgets[k] = amt;
+    var amt = parseFloat(state.bAmt), inc = parseFloat(state.bInc);
+    if(!(amt > 0) && !(inc > 0)) return;
+    if(inc > 0){
+      db.income = Math.round(inc * 100) / 100;
+      // Savings are counted from the month income was first set.
+      if(!db.incomeSince) db.incomeSince = mkey(today.getFullYear(), today.getMonth());
     } else {
-      db.budget = amt;
-      delete db.budgets[k];
+      db.income = null;
+    }
+    if(amt > 0){
+      amt = Math.round(amt * 100) / 100;
+      var k = mkey(state.y, state.m);
+      if(state.bScope === "one"){
+        db.budgets[k] = amt;
+      } else {
+        db.budget = amt;
+        delete db.budgets[k];
+      }
     }
     state.budgetSheet = false;
     save(); render();
@@ -1876,10 +2213,13 @@
       if(toks.length > 1) db.rules[toks.join(" ")] = cat;   // the whole name too
     }
 
+    var cur = p.cur || state.cur || "AED";
+    var orig = cur !== "AED" ? {c: cur, a: Math.round(p.amount * 100) / 100, r: rateOf(cur)} : null;
     db.items.unshift({
       id: String(Date.now()),
       name: p.name,
-      amount: Math.round(p.amount * 100) / 100,
+      amount: Math.round(toAED(p.amount, cur) * 100) / 100,
+      orig: orig || undefined,
       category: cat,
       card: cardExists(state.entryCard) ? state.entryCard : db.cards[0].id,
       date: state.date
@@ -1896,6 +2236,7 @@
   // Keep the family up to date: on open, when you come back to the app,
   // when the connection returns, and every 30s while Family is open.
   if(sync.code){ syncNow(); }
+  refreshRates();
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncNow(); });
   window.addEventListener("online", function(){ syncNow(); });
   setInterval(function(){ if(state.famSheet && !document.hidden) syncNow(); }, 30000);
