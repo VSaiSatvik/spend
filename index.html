@@ -176,7 +176,20 @@
   .cardrow .sw{width:16px;height:11px;border-radius:3px;flex-shrink:0;}
   .presets{display:flex;flex-wrap:wrap;gap:6px;margin:-6px 0 14px;}
 
-  /* family */
+  /* shared-with bar */
+  .sharebar{display:flex;align-items:center;gap:10px;width:100%;margin-top:16px;padding:9px 12px 9px 10px;
+    border-radius:14px;border:1px solid var(--line);background:var(--card);text-align:left;}
+  .faces{display:flex;flex-shrink:0;}
+  .face{width:26px;height:26px;border-radius:13px;border:2px solid var(--card);margin-left:-8px;
+    display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:600;color:#fff;}
+  .face:first-child{margin-left:0;}
+  .face.add{background:var(--bg);color:var(--muted);border:1px dashed var(--muted);font-weight:400;font-size:15px;}
+  .sharebar .st{flex:1;min-width:0;}
+  .sharebar .s1{display:block;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sharebar .s2{display:block;font-size:10px;color:var(--muted);margin-top:1px;font-family:var(--mono);
+    letter-spacing:.06em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+  .sharebar .go{color:var(--muted);font-size:18px;}
+  /* shared */
   .fam-total{display:flex;align-items:baseline;justify-content:center;margin:4px 0 6px;}
   .person{width:100%;text-align:left;padding:12px 2px;border-bottom:1px solid var(--line);display:block;}
   .person .ps,.person .pbar{display:block;}
@@ -509,6 +522,7 @@
     h +=     '<div class="monthlbl">'+MONTHS[state.m]+' '+state.y+'</div>';
     h +=     '<button class="navbtn" data-nav="1" aria-label="Next month">&rsaquo;</button>';
     h +=   '</div>';
+    h +=   sharebarHTML(key);
     // Which card you're looking at (and logging to).
     h +=   '<div class="cardstrip">';
     h +=     '<button class="ccard'+(state.card?'':' on')+'" data-card=""><span class="sw" style="background:linear-gradient(135deg,#1F6F5C,#3A6FD8,#B43B2E)"></span>'+
@@ -563,7 +577,6 @@
          '<button id="oinsights">Insights</button>'+
          '<button id="obudget">Budget</button>'+
          '<button id="editcats">Categories</button>'+
-         '<button id="ofamily">Family</button>'+
          '</div>';
     h += '</div>';
 
@@ -1234,6 +1247,32 @@
     var d = Math.round(h/24); return d+" day"+(d===1?"":"s")+" ago";
   }
 
+  function initials(n){
+    var w = String(n||"?").trim().split(/\s+/);
+    return ((w[0]||"?").charAt(0) + (w.length > 1 ? w[w.length-1].charAt(0) : "")).toUpperCase();
+  }
+  // Slim bar under the month: who you're sharing with, and the combined total.
+  function sharebarHTML(key){
+    var ps = people(), h = '<button class="sharebar" id="ofamily"><span class="faces">';
+    if(ps.length < 2){
+      h += '<span class="face" style="background:'+CARD_COLORS[0]+'">'+esc(initials(db.me.name || "Me"))+'</span>'+
+           '<span class="face add">+</span></span>';
+      h += '<span class="st"><span class="s1">Just you</span><span class="s2">Share spending with anyone</span></span>';
+    } else {
+      ps.slice(0,4).forEach(function(p, i){
+        h += '<span class="face" style="background:'+CARD_COLORS[i % CARD_COLORS.length]+'">'+esc(initials(p.n))+'</span>';
+      });
+      if(ps.length > 4) h += '<span class="face add" style="font-size:10px">+'+(ps.length-4)+'</span>';
+      h += '</span>';
+      var all = ps.reduce(function(s,p){ return s + personMonth(p, key).spent; }, 0);
+      var names = ps.slice(1).map(function(p){ return p.n; });
+      h += '<span class="st"><span class="s1">You &amp; '+esc(names.length > 2 ? names.slice(0,2).join(", ")+" +"+(names.length-2) : names.join(" & "))+'</span>'+
+           '<span class="s2">AED '+all.toFixed(0)+' together'+(sync.code ? ' &middot; live' : '')+'</span></span>';
+    }
+    h += '<span class="go">&rsaquo;</span></button>';
+    return h;
+  }
+
   function famHTML(){
     var key = mkey(state.y, state.m);
     var h = '<div class="scrim" id="famscrim"><div class="sheet">';
@@ -1244,7 +1283,7 @@
       var p = ps.filter(function(x){ return x.id === state.famPerson; })[0];
       if(p){
         var pm = personMonth(p, key);
-        h += '<div class="sheethead"><button class="back" id="famback">&lsaquo; Family</button>'+
+        h += '<div class="sheethead"><button class="back" id="famback">&lsaquo; Shared</button>'+
              '<button class="cancel" id="famclose">Done</button></div>';
         h += '<div class="sheettitle" style="text-align:center">'+esc(p.n).toUpperCase()+' &middot; '+MONTHS[state.m].toUpperCase()+'</div>';
         var a = pm.spent.toFixed(2).split(".");
@@ -1283,11 +1322,11 @@
       state.famPerson = null;
     }
 
-    h += '<div class="sheethead"><span class="sheettitle">FAMILY &middot; '+MONTHS[state.m].toUpperCase()+' '+state.y+'</span>'+
+    h += '<div class="sheethead"><span class="sheettitle">SHARED &middot; '+MONTHS[state.m].toUpperCase()+' '+state.y+'</span>'+
          '<button class="cancel" id="famclose">Done</button></div>';
 
     if(ps.length < 2){
-      h += '<div class="hint" style="margin-top:0">Link your partner or family to see everyone&rsquo;s spending together &mdash; the total, who&rsquo;s saving the most, and where the money is going.</div>';
+      h += '<div class="hint" style="margin-top:0">Link your partner, family, friends or flatmates to see everyone&rsquo;s spending together &mdash; the total, who&rsquo;s saving the most, and where the money is going.</div>';
     } else {
       var rows = ps.map(function(p){ return {p:p, m:personMonth(p, key)}; });
       var all = rows.reduce(function(s,r){ return s + r.m.spent; }, 0);
@@ -1349,20 +1388,20 @@
 
     // Linking.
     h += '<div class="sechead">Your name</div>';
-    h += '<input id="myname" class="field" placeholder="How family will see you, e.g. Sai" value="'+esc(db.me.name)+'" autocapitalize="words" autocomplete="off">';
+    h += '<input id="myname" class="field" placeholder="How others will see you, e.g. Sai" value="'+esc(db.me.name)+'" autocapitalize="words" autocomplete="off">';
 
     h += '<div class="sechead">Live sync</div>';
     if(sync.code){
       var cc2 = sync.code.slice(0,5)+"-"+sync.code.slice(5);
       var st2 = sync.err ? '<span style="color:var(--flag)">'+esc(sync.err)+'</span>'
               : (syncBusy ? 'Syncing…' : (sync.pulledAt ? 'Synced '+ago(sync.pulledAt) : 'Not synced yet'));
-      h += '<div class="crown" style="margin-top:0">On &middot; family code <b>'+cc2+'</b><br>'+st2+'</div>';
+      h += '<div class="crown" style="margin-top:0">On &middot; group code <b>'+cc2+'</b><br>'+st2+'</div>';
       h += '<button class="ghost" id="invite"'+(db.me.name ? '' : ' disabled style="opacity:.5"')+'>'+(db.me.name ? 'Invite someone' : 'Add your name to invite')+'</button>';
       h += '<div style="display:flex;gap:10px"><button class="ghost" id="syncnow">Sync now</button>'+
-           '<button class="ghost" id="syncleave" style="color:var(--flag)">'+(state.confirmLeave ? 'Tap again to leave' : 'Leave family')+'</button></div>';
+           '<button class="ghost" id="syncleave" style="color:var(--flag)">'+(state.confirmLeave ? 'Tap again to leave' : 'Leave group')+'</button></div>';
     } else if(sync.url){
-      h += '<div class="hint" style="margin-top:0">Connected to Supabase. Start a family and invite people, or paste an invite below.</div>';
-      h += '<button class="savebtn" id="famstart"'+(db.me.name && !syncBusy ? '' : ' disabled')+'>'+(db.me.name ? 'Start a family' : 'Add your name first')+'</button>';
+      h += '<div class="hint" style="margin-top:0">Connected to Supabase. Start a group and invite people, or paste an invite below.</div>';
+      h += '<button class="savebtn" id="famstart"'+(db.me.name && !syncBusy ? '' : ' disabled')+'>'+(db.me.name ? 'Start a group' : 'Add your name first')+'</button>';
       h += '<button class="ghost" id="syncreset" style="margin-top:10px">Disconnect</button>';
     } else if(state.syncSetup){
       h += '<div class="hint" style="margin-top:0">Only one person sets this up. Everyone else just pastes the invite.</div>';
@@ -1396,7 +1435,7 @@
       });
     }
     h += '<div class="hint">'+(sync.code
-      ? 'Your last 3 months of expenses and your monthly totals for the year are shared with everyone in this family, and update when you add or change an expense.'
+      ? 'Your last 3 months of expenses and your monthly totals for the year are shared with everyone in this group, and update when you add or change an expense.'
       : 'One-off codes are snapshots: nothing is uploaded, and they need a fresh code to see your latest. Each holds your last 3 months of expenses and monthly totals for the year.')+
       ' Only link people you&rsquo;re happy to see that.</div>';
     h += '</div></div>';
@@ -1703,7 +1742,7 @@
     if(fst) fst.onclick = function(){
       syncBusy = true; state.famMsg = ""; render();
       syncCreate().then(function(){
-        syncBusy = false; state.famMsg = "Family started. Tap Invite someone to add people."; state.famMsgOk = true; render();
+        syncBusy = false; state.famMsg = "Group started. Tap Invite someone to add people."; state.famMsgOk = true; render();
       }).catch(function(e){
         syncBusy = false;
         state.famMsg = /create_family|function|schema cache/i.test(e.message) ? "The database isn't set up yet — run supabase.sql in the Supabase SQL Editor." : e.message;
@@ -1714,7 +1753,7 @@
     if(srs) srs.onclick = function(){ sync = {}; saveSync(); state.famMsg = ""; render(); };
     var inv = document.getElementById("invite");
     if(inv) inv.onclick = function(){
-      var text = db.me.name+" invited you to share spending on Spend. Open Spend, tap Family, and paste this under Link someone:\n\n"+makeInvite();
+      var text = db.me.name+" invited you to share spending on Spend. Open Spend, tap the Shared bar at the top, and paste this under Link someone:\n\n"+makeInvite();
       shareText(text, "Invite copied — paste it to them in WhatsApp or iMessage.");
     };
     var snw = document.getElementById("syncnow");
@@ -1723,7 +1762,7 @@
     if(slv) slv.onclick = function(){
       if(!state.confirmLeave){ state.confirmLeave = true; render(); return; }
       state.confirmLeave = false;
-      syncLeave().then(function(){ state.famMsg = "You left the family."; state.famMsgOk = true; render(); });
+      syncLeave().then(function(){ state.famMsg = "You left the group."; state.famMsgOk = true; render(); });
     };
     function closeFam(){ state.famSheet = false; state.famPerson = null; render(); }
     var fcl = document.getElementById("famclose");
@@ -1742,7 +1781,7 @@
       if(!db.me.name) return;
       makeCode().then(function(code){
         state.myCode = code;
-        var text = db.me.name+" wants to link on Spend. Open Spend, tap Family, and paste this under Link someone:\n\n"+code;
+        var text = db.me.name+" wants to link on Spend. Open Spend, tap the Shared bar at the top, and paste this under Link someone:\n\n"+code;
         if(navigator.share){
           return navigator.share({text:text}).then(function(){
             state.famMsg = ""; render();
@@ -1772,7 +1811,7 @@
       catch(e){ state.famMsg = e.message; state.famMsgOk = false; render(); return; }
       if(inv){
         if(!db.me.name){ state.famMsg = "Add your name first so they know who you are."; state.famMsgOk = false; render(); return; }
-        if(sync.code && sync.code !== inv.c){ state.famMsg = "You're already in a family. Leave it first, then paste this invite."; state.famMsgOk = false; render(); return; }
+        if(sync.code && sync.code !== inv.c){ state.famMsg = "You're already in a group. Leave it first, then paste this invite."; state.famMsgOk = false; render(); return; }
         syncBusy = true; state.famMsg = "Joining…"; state.famMsgOk = true; render();
         syncJoin(inv.u, inv.k, inv.c).then(function(){
           syncBusy = false; state.joinText = "";
