@@ -205,6 +205,7 @@
   .lg:first-child{border-top:none;}
   .lg .pos{font-family:var(--mono);font-weight:600;color:var(--accent);}
   .lg .na{color:var(--muted);}
+  .lg .undo{margin-left:8px;padding:3px 9px;border-radius:9px;background:#EAF0FA;color:#2C4A7C;font-size:12px;font-weight:600;}
   .lg .neg{font-family:var(--mono);font-weight:600;color:var(--flag);}
   .tipsh{font-size:12px;color:var(--muted);margin:6px 0 6px;}
   .tip{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 12px;border-radius:12px;
@@ -1364,13 +1365,13 @@
     if(P){
       // Where "saved so far" comes from, newest first.
       var lines = [{t:MONTHS[today.getMonth()]+' so far', v:P.leftNow}];
-      P.bought.slice().reverse().forEach(function(x){ lines.push({t:'Bought '+esc(x.name), v:-x.price}); });
+      P.bought.map(function(x, i){ return {x:x, i:i}; }).reverse().forEach(function(o){ lines.push({t:'Bought '+esc(o.x.name), v:-o.x.price, undo:o.i}); });
       P.history.slice().reverse().forEach(function(m){ lines.push(m.none ? {t:mlabel(m.k), na:true} : {t:mlabel(m.k), v:m.saved}); });
       if(db.savedStart) lines.push({t:'Earlier', v:db.savedStart});
       h += '<div class="sechead">How you got here</div><div class="ledger">';
       lines.slice(0, 14).forEach(function(l){
         h += l.na ? '<div class="lg"><span>'+l.t+'</span><span class="na">n/a</span></div>'
-                  : '<div class="lg"><span>'+l.t+'</span><span class="'+(l.v < 0 ? 'neg' : 'pos')+'">'+(l.v < 0 ? '&minus;' : '+')+Math.round(Math.abs(l.v)).toLocaleString("en-US")+'</span></div>';
+                  : '<div class="lg"><span>'+l.t+(l.undo !== undefined ? ' <button class="undo" data-undobuy="'+l.undo+'">Undo</button>' : '')+'</span><span class="'+(l.v < 0 ? 'neg' : 'pos')+'">'+(l.v < 0 ? '&minus;' : '+')+Math.round(Math.abs(l.v)).toLocaleString("en-US")+'</span></div>';
       });
       h += '</div>';
     }
@@ -2357,6 +2358,19 @@
         save(); render();
       };
     });
+    document.querySelectorAll("[data-undobuy]").forEach(function(b){
+      b.onclick = function(){
+        var i = +b.getAttribute("data-undobuy"), x = (db.purchases || [])[i];
+        if(!x) return;
+        db.purchases.splice(i, 1);
+        // Put it back as a goal (older purchases didn't keep a date: give it next month).
+        if(!db.goals) db.goals = [];
+        db.goals.push({id: x.gid || "g"+Date.now(), name: x.name, price: x.price,
+                       by: x.by || addMonths(mkey(today.getFullYear(), today.getMonth()), 1), added: x.added || Date.now()});
+        state.goalMsg = aed(x.price)+" is back in your savings and "+x.name+" is a goal again.";
+        save(); render();
+      };
+    });
     document.querySelectorAll("[data-killgoal]").forEach(function(b){
       b.onclick = function(){
         var id = b.getAttribute("data-killgoal");
@@ -2370,7 +2384,7 @@
         if(!g) return;
         // Paid for out of savings, not this month's budget.
         if(!db.purchases) db.purchases = [];
-        db.purchases.push({name:g.name, price:g.price, k:mkey(today.getFullYear(), today.getMonth())});
+        db.purchases.push({name:g.name, price:g.price, k:mkey(today.getFullYear(), today.getMonth()), by:g.by, gid:g.id, added:g.added});
         db.goals = db.goals.filter(function(x){ return x.id !== id; });
         state.goalMsg = "Enjoy your "+g.name+"! Its price came out of your savings."; save(); render();
       };
