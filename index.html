@@ -309,6 +309,21 @@
   .tool .ic{width:50px;height:50px;border-radius:16px;display:flex;align-items:center;justify-content:center;}
   .tool svg{width:23px;height:23px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;}
 
+  .gswipe{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;margin:16px -18px 0;padding:0 18px;scrollbar-width:none;}
+  .gswipe::-webkit-scrollbar{display:none;}
+  .gswipe .gcard{flex:0 0 calc(100% - 28px);scroll-snap-align:center;margin-top:0;}
+  .gswipe .gcard:only-child{flex-basis:100%;}
+  .tsm{display:block;font-size:12px;color:var(--muted);margin-top:6px;}
+  .gdots{display:flex;justify-content:center;gap:5px;margin-top:8px;}
+  .gdots span{width:6px;height:6px;border-radius:3px;background:#CDD3DA;transition:width .15s;}
+  .gdots span.on{width:16px;background:var(--ink);}
+  .autonote{display:flex;align-items:center;gap:10px;margin-top:12px;padding:11px 14px;border-radius:14px;background:#EAF0FA;color:#2C4A7C;font-size:13px;line-height:1.4;}
+  .autonote button{margin-left:auto;padding:5px 12px;border-radius:9px;background:#2C4A7C;color:#fff;font-size:12px;font-weight:600;flex-shrink:0;}
+  .switchrow{display:flex;align-items:center;gap:12px;width:100%;text-align:left;margin:12px 0 4px;padding:12px 14px;border-radius:16px;background:var(--card);}
+  .switchrow .sl{flex:1;font-size:14px;line-height:1.35;} .switchrow .sl small{display:block;color:var(--muted);font-size:12px;margin-top:2px;}
+  .tog{width:46px;height:28px;border-radius:14px;background:#CDD3DA;position:relative;flex-shrink:0;transition:background .15s;}
+  .tog::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:11px;background:#fff;transition:transform .15s;box-shadow:0 1px 3px rgba(0,0,0,.2);}
+  .tog.on{background:var(--accent);} .tog.on::after{transform:translateX(18px);}
   .teaser{display:flex;align-items:center;gap:12px;width:100%;margin-top:16px;padding:12px 14px;border-radius:18px;
     background:var(--card);text-align:left;}
   .teaser .tic{width:38px;height:38px;border-radius:12px;background:#FBEFD9;color:#B26A00;display:flex;align-items:center;justify-content:center;flex-shrink:0;}
@@ -731,7 +746,7 @@
     search: false, q: "",
     budgetSheet: false, bAmt: "", bScope: "all", bInc: "",
     cur: "AED",                 // currency picked in the add sheet
-    goalSheet: false, gName: "", gPrice: "", gBy: "", goalMsg: "",
+    goalSheet: false, gName: "", gPrice: "", gBy: "", goalMsg: "", autoNote: "",
     curSheet: !db.home && !db.items.length, curPick: null,   // new users choose a currency first
     card: null,                 // card filter on the main screen; null = all cards
     entryCard: null,            // card chosen in the add sheet
@@ -740,7 +755,7 @@
     syncSetup: false, sbUrl: "", sbKey: "", confirmLeave: false
   };
 
-  function save(){ if(!write(db)) render(); if(typeof sync === "object" && sync && sync.circles && sync.circles.length) schedulePush(); }
+  function save(){ var an = typeof autoAdjust === "function" ? autoAdjust() : ""; if(an) state.autoNote = an; if(!write(db)) render(); if(typeof sync === "object" && sync && sync.circles && sync.circles.length) schedulePush(); }
 
   function render(){
     var key = mkey(state.y, state.m);
@@ -813,15 +828,29 @@
     });
     h +=   '</div>';
 
-    // Nearest goal, at a glance.
+    // Every goal, in date order: swipe across.
     var SP = (db.goals && db.goals.length) ? savingsPlan() : null;
-    var tg = SP ? (SP.goals.filter(function(r){ return r.status !== "ready"; })[0] || SP.goals[0]) : null;
-    if(tg){
-      var tsub = tg.status === "ready" ? "Ready" : tg.status === "ontrack" ? "Ready "+mlabel(tg.readyBy) :
-                 tg.status === "late" ? '<span style="color:var(--flag)">Behind</span>' : "";
-      h += '<button class="teaser" id="teaser"><span class="tic">'+ICONS.save+'</span><span class="tm">'+
-           '<span class="tn"><span>'+esc(tg.g.name)+'</span><span>'+tsub+'</span></span>'+
-           '<span class="tb" style="display:block"><div style="width:'+Math.min(100, tg.pct*100).toFixed(1)+'%"></div></span></span></button>';
+    if(SP && SP.goals.length){
+      h += '<div class="gswipe">';
+      SP.goals.forEach(function(r){
+        var tsub = r.status === "ready" ? '<span style="color:var(--accent)">'+(r.enough ? "Saved" : "Ready")+'</span>' :
+                   r.status === "ontrack" ? "Ready "+mlabel(r.readyBy) :
+                   '<span style="color:var(--flag)">Behind</span>';
+        h += '<button class="teaser gcard" data-opengoals="1"><span class="tic">'+ICONS.save+'</span><span class="tm">'+
+             '<span class="tn"><span>'+esc(r.g.name)+'</span><span>'+tsub+'</span></span>'+
+             '<span class="tb" style="display:block"><div style="width:'+Math.min(100, r.pct*100).toFixed(1)+'%;'+
+             (r.status === "late" || r.status === "stuck" ? 'background:var(--flag)' : r.status === "ready" ? 'background:var(--accent)' : '')+'"></div></span>'+
+             '<span class="tsm">'+aed(r.g.price)+' &middot; by '+mlabel(r.g.by)+'</span></span></button>';
+      });
+      h += '</div>';
+      if(SP.goals.length > 1){
+        h += '<div class="gdots">';
+        SP.goals.forEach(function(r, i){ h += '<span'+(i === 0 ? ' class="on"' : '')+'></span>'; });
+        h += '</div>';
+      }
+    }
+    if(state.autoNote){
+      h += '<div class="autonote">'+state.autoNote+'<button id="autook">OK</button></div>';
     }
 
     if(byCat.length){
@@ -1285,6 +1314,25 @@
             spentNow:spentNow, thisMonth:thisMonth, pool:pool, history:history, bought:bought, goals:rows,
             over:Math.max(0, spentNow - bud)};
   }
+  // Keep me on track: when a goal falls behind, lower the coming months'
+  // budgets just enough to make its date. This month is never touched.
+  function autoAdjust(){
+    if(!db.autoAdjust) return "";
+    var notes = [], nk = mkey(today.getFullYear(), today.getMonth());
+    for(var guard = 0; guard < 6; guard++){
+      var P = savingsPlan(); if(!P) break;
+      var late = P.goals.filter(function(r){ return r.status === "late" && r.opts && r.opts.length && r.opts[0].months === Math.max(r.mL, 0); })[0];
+      if(!late) break;
+      var o = late.opts[0];
+      for(var i = 1; i <= o.months; i++){
+        var k = addMonths(nk, i);
+        db.budgets[k] = Math.max(0, Math.round((budgetFor(k) || 0) - o.per));
+      }
+      notes.push(late.g.name+": budget "+aed(budgetFor(addMonths(nk, 1)))+" for "+monthRange(o.months));
+    }
+    if(notes.length) write(db);
+    return notes.length ? "To stay on track I lowered your budget &mdash; "+notes.map(esc).join("; ").replace(/&amp;ndash;/g,"&ndash;")+"." : "";
+  }
   function monthRange(n){
     var a = addMonths(mkey(today.getFullYear(), today.getMonth()), 1);
     var z = addMonths(a, n - 1);
@@ -1320,6 +1368,8 @@
       }
 
       // Goals
+      h += '<button class="switchrow" id="autotog"><span class="sl">Keep me on track<small>Lowers next months&rsquo; budget when a goal falls behind</small></span>'+
+           '<span class="tog'+(db.autoAdjust ? ' on' : '')+'"></span></button>';
       if(P.goals.length) h += '<div class="sechead">Your goals</div>';
       P.goals.forEach(function(r){
         var g = r.g, st = "", cls = "", x = "";
@@ -2312,8 +2362,16 @@
     // ---- shortcuts on the summary card
     var hsb = document.getElementById("hsetb");
     if(hsb) hsb.onclick = function(){ var b = document.getElementById("obudget"); if(b) b.click(); };
-    var tsr = document.getElementById("teaser");
-    if(tsr) tsr.onclick = function(){ var b = document.getElementById("osave"); if(b) b.click(); };
+    document.querySelectorAll("[data-opengoals]").forEach(function(b){
+      b.onclick = function(){ var o = document.getElementById("osave"); if(o) o.click(); };
+    });
+    var gsw = document.querySelector(".gswipe");
+    if(gsw) gsw.onscroll = function(){
+      var i = Math.round(gsw.scrollLeft / (gsw.firstChild.offsetWidth + 10));
+      document.querySelectorAll(".gdots span").forEach(function(d, k){ d.className = k === i ? "on" : ""; });
+    };
+    var aok = document.getElementById("autook");
+    if(aok) aok.onclick = function(){ state.autoNote = ""; render(); };
 
     // ---- save for
     var osv = document.getElementById("osave");
@@ -2358,6 +2416,14 @@
         save(); render();
       };
     });
+    var atg = document.getElementById("autotog");
+    if(atg) atg.onclick = function(){
+      db.autoAdjust = !db.autoAdjust;
+      var an = autoAdjust();
+      state.goalMsg = db.autoAdjust ? (an ? an.replace(/^To stay on track I lowered your budget &mdash; /, "Done &mdash; ") : "On. Your goals are on track, nothing to change.") : "Off.";
+      state.goalMsg = state.goalMsg.replace(/<[^>]+>/g, "").replace(/&mdash;/g, "-").replace(/&ndash;/g, "-");
+      write(db); render();
+    };
     document.querySelectorAll("[data-undobuy]").forEach(function(b){
       b.onclick = function(){
         var i = +b.getAttribute("data-undobuy"), x = (db.purchases || [])[i];
@@ -2693,6 +2759,7 @@
 
   // Keep the family up to date: on open, when you come back to the app,
   // when the connection returns, and every 30s while Family is open.
+  var an0 = autoAdjust(); if(an0){ state.autoNote = an0; render(); }
   if(circles().length){ syncNow(); }
   refreshRates();
   document.addEventListener("visibilitychange", function(){ if(!document.hidden) syncNow(); });
